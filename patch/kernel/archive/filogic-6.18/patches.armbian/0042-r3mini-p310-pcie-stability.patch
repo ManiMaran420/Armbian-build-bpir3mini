@@ -1,0 +1,113 @@
+Subject: [PATCH] PCIe: R3 Mini conservative link and P310 initialization
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt7986a-bananapi-bpi-r3-mini.dts b/arch/arm64/boot/dts/mediatek/mt7986a-bananapi-bpi-r3-mini.dts
+--- a/arch/arm64/boot/dts/mediatek/mt7986a-bananapi-bpi-r3-mini.dts
++++ b/arch/arm64/boot/dts/mediatek/mt7986a-bananapi-bpi-r3-mini.dts
+@@ -262,6 +262,8 @@
+ };
+ 
+ &pcie {
++	/* Conservative link speed for marginal NVMe endpoints. */
++	max-link-speed = <1>;
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&pcie_pins>;
+ 	status = "okay";
+diff --git a/drivers/pci/controller/pcie-mediatek-gen3.c b/drivers/pci/controller/pcie-mediatek-gen3.c
+--- a/drivers/pci/controller/pcie-mediatek-gen3.c
++++ b/drivers/pci/controller/pcie-mediatek-gen3.c
+@@ -19,6 +19,7 @@
+ #include <linux/mfd/syscon.h>
+ #include <linux/module.h>
+ #include <linux/msi.h>
++#include <linux/of.h>
+ #include <linux/of_device.h>
+ #include <linux/of_pci.h>
+ #include <linux/pci.h>
+@@ -408,6 +409,7 @@
+ 	struct resource_entry *entry;
+ 	struct pci_host_bridge *host = pci_host_bridge_from_priv(pcie);
+ 	unsigned int table_index = 0;
++	bool r3mini = of_machine_is_compatible("bananapi,bpi-r3mini");
+ 	int err;
+ 	u32 val;
+ 
+@@ -484,7 +486,7 @@
+ 		 * The deassertion of PERST# should be delayed 100ms (TPVPERL)
+ 		 * for the power and clock to become stable.
+ 		 */
+-		msleep(PCIE_T_PVPERL_MS);
++		msleep(r3mini ? 250 : PCIE_T_PVPERL_MS);
+ 
+ 		/* De-assert reset signals */
+ 		val &= ~(PCIE_MAC_RSTB | PCIE_PHY_RSTB | PCIE_BRG_RSTB |
+@@ -495,7 +497,7 @@
+ 	/* Check if the link is up or not */
+ 	err = readl_poll_timeout(pcie->base + PCIE_LINK_STATUS_REG, val,
+ 				 !!(val & PCIE_PORT_LINKUP), 20,
+-				 PCI_PM_D3COLD_WAIT * USEC_PER_MSEC);
++				 (r3mini ? 1000 : PCI_PM_D3COLD_WAIT) * USEC_PER_MSEC);
+ 	if (err) {
+ 		const char *ltssm_state;
+ 		int ltssm_index;
+@@ -1150,12 +1152,12 @@
+ 		return err;
+ 
+ 	err = of_pci_get_max_link_speed(pcie->dev->of_node);
+-	if (err) {
++	if (err > 0) {
+ 		/* Get the maximum speed supported by the controller */
+ 		max_speed = mtk_pcie_get_controller_max_link_speed(pcie);
+ 
+ 		/* Set max_link_speed only if the controller supports it */
+-		if (max_speed >= 0 && max_speed <= err) {
++		if (max_speed >= err) {
+ 			pcie->max_link_speed = err;
+ 			dev_info(pcie->dev,
+ 				 "maximum controller link speed Gen%d, overriding to Gen%u",
+@@ -1163,8 +1165,13 @@
+ 		}
+ 	}
+ 
+-	/* Try link up */
++	/* Retry only pre-enumeration link training, never reset a live bus. */
+ 	err = mtk_pcie_startup_port(pcie);
++	if (err == -ETIMEDOUT &&
++	    of_machine_is_compatible("bananapi,bpi-r3mini")) {
++		dev_warn(pcie->dev, "R3 Mini: retrying PCIe link training\n");
++		err = mtk_pcie_startup_port(pcie);
++	}
+ 	if (err)
+ 		goto err_setup;
+ 
+diff --git a/drivers/nvme/host/pci.c b/drivers/nvme/host/pci.c
+--- a/drivers/nvme/host/pci.c
++++ b/drivers/nvme/host/pci.c
+@@ -20,6 +20,7 @@
+ #include <linux/mutex.h>
+ #include <linux/nodemask.h>
+ #include <linux/once.h>
++#include <linux/of.h>
+ #include <linux/pci.h>
+ #include <linux/suspend.h>
+ #include <linux/t10-pi.h>
+@@ -3366,6 +3367,20 @@
+ 
+ static unsigned long check_vendor_combination_bug(struct pci_dev *pdev)
+ {
++	/*
++	 * BPI-R3 Mini + Crucial P310 (c0a9:5426, subsystem c0a9:2b00):
++	 * receiver errors and a fatal completion timeout were observed during
++	 * multi-vector MSI-X setup. Keep the known single-vector path and
++	 * avoid autonomous NVMe sleep states on this board/controller pair.
++	 */
++	if (pdev->vendor == 0xc0a9 && pdev->device == 0x5426 &&
++	    pdev->subsystem_vendor == 0xc0a9 &&
++	    pdev->subsystem_device == 0x2b00 &&
++	    of_machine_is_compatible("bananapi,bpi-r3mini")) {
++		dev_info(&pdev->dev, "R3 Mini P310: single IRQ vector, APST disabled\n");
++		return NVME_QUIRK_SINGLE_VECTOR | NVME_QUIRK_NO_APST;
++	}
++
+ 	if (pdev->vendor == 0x144d && pdev->device == 0xa802) {
+ 		/*
+ 		 * Several Samsung devices seem to drop off the PCIe bus

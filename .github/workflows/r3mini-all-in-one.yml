@@ -40,7 +40,7 @@ jobs:
       - name: Validate firmware sources
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-flask
+          sudo apt-get install -y python3-flask curl unzip
           /usr/bin/python3 -m unittest discover -s firmware/r3mini/tests -v
           for script in firmware/r3mini/build.sh firmware/r3mini/customize-image.sh firmware/r3mini/install-casaos.sh; do bash -n "$script"; done
           for script in firmware/r3mini/rootfs/usr/local/sbin/*; do bash -n "$script"; done

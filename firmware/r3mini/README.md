@@ -2,7 +2,8 @@
 
 Experimental Ubuntu 24.04 image for the MT7986A DDR4 Banana Pi R3 Mini.
 
-- Kernel 6.18 with NVMe built in. Disable APST from the kernel command line.
+- Kernel 6.18 with NVMe built in. Conservative PCIe/NVMe profile intended to
+  address the P310 PCIe link errors and fatal MSI-X setup panic.
 - Use four-bit eMMC at up to 104 MHz in Linux and U-Boot.
 - Include QMI, MBIM, Docker CE, ModemManager and NetworkManager.
 - Preinstall CasaOS binaries, UI, local catalog, configuration and systemd services.
@@ -28,7 +29,11 @@ Complete Armbian account setup. Connect Ethernet. Open the board IP in your brow
 Create a CasaOS account. The installed dashboard and default catalog do not require
 an installer download. Individual container images and catalog updates require Internet.
 CasaOS uses official, pinned component releases. See install-casaos.sh.
-The build checks archive checksums, installed binaries, UI and service files.
+The host build verifies all published SHA256 checksums, binaries, UI, catalog
+and service files before invoking Armbian, then installs the prepared payload into
+the image without another CasaOS download. LocalStorage v0.4.5 is an upstream
+prerelease selected because v0.4.4 ARM64 failed the published checksum. If any
+verification fails, the build stops; no checksum exceptions are enabled.
 Confirm service startup on the board:
 
 ```sh
@@ -111,6 +116,38 @@ during flash. Check the service log if needed:
 ```sh
 sudo journalctl -u r3mini-modem-flash
 ```
+
+## NVMe stability profile
+
+The user's serial log identified controller c0a9:5426, subsystem c0a9:2b00.
+It showed a receiver error, surprise down/completion timeout and synchronous
+external abort in MSI-X setup, after initial single-vector NVMe initialization.
+This is evidence of a PCIe transport failure, not proof that APST alone caused it.
+
+- Cap the R3 Mini PCIe controller at Gen1 (2.5 GT/s). Correct the driver's
+  reversed max-link-speed comparison so a lower supported speed is honored.
+- On this board, hold reset for 250 ms, allow up to one second for link training,
+  and retry once on a pre-enumeration timeout.
+- Scope the NVMe single-vector and no-APST quirks to the exact P310 PCI and
+  subsystem IDs on the R3 Mini; retain MSI/MSI-X support.
+- Boot with `nvme_core.default_ps_max_latency_us=0 pcie_aspm=off nvme.max_host_mem_size_mb=0`.
+  HMB is disabled as an additional precaution, not as an established root cause.
+  The conservative profile can decrease NVMe speed and increase idle power.
+- Boot diagnostic service reports the controller, negotiated link, MSI vector
+  count, power parameters and kernel messages. It never writes to the SSD.
+  No live PCIe reset/rescan, formatting, automatic filesystem mount or reboot.
+
+```sh
+sudo journalctl -b -u r3mini-nvme-check --no-pager
+sudo lspci -nnvv
+sudo nvme list
+sudo nvme get-feature /dev/nvme0 -f 0x0c
+```
+
+With this P310, expect Gen1 link speed and one MSI/MSI-X vector if the device
+initializes successfully. Test with eMMC as the root disk. If the link still
+fails, retain NAND recovery and check SSD power/connector/PCIe signal integrity.
+This profile is experimental until multiple cold boots and sustained I/O pass.
 
 ## Cold boot
 

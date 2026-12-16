@@ -1,0 +1,11 @@
+[Unit]
+Description=Read-only BPI R3 Mini PCIe and NVMe boot diagnostics
+After=local-fs.target systemd-udev-settle.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/r3mini-nvme-check
+TimeoutStartSec=20
+
+[Install]
+WantedBy=multi-user.target

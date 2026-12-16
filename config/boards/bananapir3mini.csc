@@ -12,7 +12,7 @@ BOOTCONFIG="mt7986a_bpi-r3-mini-emmc_defconfig"
 BOOT_FDT_FILE="mediatek/mt7986a-bananapi-bpi-r3-mini.dtb"
 BOOTLOADER_BOOTS_FROM="nvme usb" # u-boot boot_targets scan these before eMMC
 SRC_EXTLINUX="yes"
-SRC_CMDLINE="console=ttyS0,115200n8 rootwait loglevel=8 swiotlb=512 cgroup_enable=memory nvme_core.default_ps_max_latency_us=0"
+SRC_CMDLINE="console=ttyS0,115200n8 rootwait loglevel=8 swiotlb=512 cgroup_enable=memory nvme_core.default_ps_max_latency_us=0 pcie_aspm=off nvme.max_host_mem_size_mb=0"
 HAS_VIDEO_OUTPUT="no"
 PACKAGE_LIST_BOARD="mtd-utils nvme-cli" # SPI-NAND recovery medium and the M.2 M-key slot
 

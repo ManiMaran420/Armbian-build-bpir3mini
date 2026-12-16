@@ -1,0 +1,33 @@
+#!/bin/bash
+# Read-only boot diagnostics; never reset, rescan, mount or format user storage.
+set -u
+shopt -s nullglob
+echo "Root: $(findmnt -n -o SOURCE /)"
+echo "Kernel command line: $(cat /proc/cmdline)"
+for parameter in /sys/module/nvme_core/parameters/default_ps_max_latency_us \
+                 /sys/module/nvme/parameters/max_host_mem_size_mb; do
+    [[ -r "$parameter" ]] && printf '%s: %s\n' "$parameter" "$(< "$parameter")"
+done
+controllers=(/sys/class/nvme/nvme[0-9]*)
+if (( ${#controllers[@]} == 0 )); then
+    echo "No NVMe controller detected. Boot continues from eMMC if configured."
+fi
+for controller in "${controllers[@]}"; do
+    echo "Controller: ${controller##*/}"
+    for field in model firmware_rev state; do
+        [[ -r "$controller/$field" ]] && printf '  %s: %s\n' "$field" "$(< "$controller/$field")"
+    done
+    device="$controller/device"
+    for field in vendor device subsystem_vendor subsystem_device current_link_speed current_link_width; do
+        [[ -r "$device/$field" ]] && printf '  %s: %s\n' "$field" "$(< "$device/$field")"
+    done
+    if [[ -d "$device/msi_irqs" ]]; then
+        irqs=("$device"/msi_irqs/*)
+        printf '  MSI/MSI-X vectors: %s\n' "${#irqs[@]}"
+    fi
+done
+# Keep the boot service bounded and use only already-enumerated devices.
+timeout 5s lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS || true
+# Capture relevant kernel messages for later cold-boot comparison.
+journalctl -k -b --no-pager -o short-monotonic | grep -Ei 'pcie|nvme|AER|external abort' | tail -n 100 || true
+exit 0
