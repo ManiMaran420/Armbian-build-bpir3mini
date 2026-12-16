@@ -1,0 +1,23 @@
+[Unit]
+Description=R3 Mini cellular control
+After=ModemManager.service NetworkManager.service
+Wants=ModemManager.service NetworkManager.service
+
+[Service]
+Type=simple
+RuntimeDirectory=r3mini-modem
+RuntimeDirectoryMode=0700
+StateDirectory=r3mini-modem
+StateDirectoryMode=0700
+WorkingDirectory=/opt/r3mini-modem
+ExecStartPre=/usr/local/sbin/r3mini-modem-init
+ExecStart=/usr/bin/gunicorn --bind 127.0.0.1:8787 --workers 2 --timeout 210 modem:app
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

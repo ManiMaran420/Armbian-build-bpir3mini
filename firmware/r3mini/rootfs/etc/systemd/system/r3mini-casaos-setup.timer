@@ -1,0 +1,10 @@
+[Unit]
+Description=Retry CasaOS setup until installed
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=15min
+Unit=r3mini-casaos-setup.service
+
+[Install]
+WantedBy=timers.target

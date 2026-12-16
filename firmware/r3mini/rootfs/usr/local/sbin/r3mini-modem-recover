@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+# One targeted USB reauthorization per boot. Never reboot the board.
+modem_present() {
+    mmcli -L 2>/dev/null | grep -qi RM520
+}
+for _ in $(seq 1 24); do
+    if modem_present; then
+        echo "RM520N detected."
+        exit 0
+    fi
+    sleep 5
+done
+# Only act if one standard X62 USB device is visible.
+shopt -s nullglob
+devices=()
+for dev in /sys/bus/usb/devices/*; do
+    [[ -r "$dev/idVendor" && -r "$dev/idProduct" && -w "$dev/authorized" ]] || continue
+    [[ $(<"$dev/idVendor") == 2c7c && $(<"$dev/idProduct") == 0801 ]] || continue
+    devices+=("$dev")
+done
+if (("${#devices[@]}" != 1)); then
+    echo "Expected one Quectel X62 USB device. USB power or enumeration needs diagnosis."
+    exit 0
+fi
+modem_present && exit 0
+dev=${devices[0]}
+echo "Reauthorizing Quectel USB device $dev once."
+echo 0 > "$dev/authorized"
+sleep 2
+echo 1 > "$dev/authorized"
+for _ in $(seq 1 18); do
+    modem_present && exit 0
+    sleep 5
+done
+echo "Modem still unavailable; inspect USB and ModemManager logs."

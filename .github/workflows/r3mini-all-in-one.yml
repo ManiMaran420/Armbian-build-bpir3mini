@@ -1,0 +1,80 @@
+name: BPI R3 Mini all-in-one firmware
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [r3mini-all-in-one]
+    paths:
+      - 'firmware/r3mini/**'
+      - '.github/workflows/r3mini-all-in-one.yml'
+      - 'config/boards/bananapir3mini.csc'
+      - 'config/kernel/linux-filogic-current.config'
+      - 'patch/kernel/archive/filogic-6.18/**'
+      - 'patch/u-boot/u-boot-filogic-mt7986/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r3mini-firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Free runner space
+        uses: descriptinc/free-disk-space@1b4b157593c6801212a2ed488c205e0a810b4592
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+      - name: Validate firmware sources
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-flask
+          /usr/bin/python3 -m unittest discover -s firmware/r3mini/tests -v
+          for script in firmware/r3mini/build.sh firmware/r3mini/customize-image.sh; do bash -n "$script"; done
+          for script in firmware/r3mini/rootfs/usr/local/sbin/*; do bash -n "$script"; done
+      - name: Prepare build dependencies
+        run: |
+          sudo ./compile.sh requirements
+          sudo chown -R "$USER:$USER" .
+      - name: Build firmware image
+        run: bash firmware/r3mini/build.sh
+      - name: Check image and boot files
+        run: |
+          set -e
+          ls -lh output/images
+          shopt -s nullglob
+          images=(output/images/*.img.xz)
+          bl2=(output/images/*.bl2.img)
+          fip=(output/images/*.fip.bin)
+          (( ${#images[@]} && ${#bl2[@]} && ${#fip[@]} ))
+          (cd output/images && sha256sum *.img.xz *.bl2.img *.fip.bin > SHA256SUMS)
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: r3mini-noble-all-in-one
+          path: |
+            output/images/*.img.xz
+            output/images/*.bl2.img
+            output/images/*.fip.bin
+            output/images/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r3mini-build-logs
+          path: output/logs/
+          if-no-files-found: ignore

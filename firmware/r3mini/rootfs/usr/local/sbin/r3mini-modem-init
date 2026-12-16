@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+install -d -m 0700 /var/lib/r3mini-modem
+if [[ ! -s /var/lib/r3mini-modem/password ]]; then
+    python3 -c 'import secrets; print(secrets.token_urlsafe(24))' > /var/lib/r3mini-modem/password
+fi

@@ -1,0 +1,13 @@
+[Unit]
+Description=Recover Quectel modem after boot
+After=ModemManager.service
+Wants=ModemManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/r3mini-modem-recover
+TimeoutStartSec=240
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

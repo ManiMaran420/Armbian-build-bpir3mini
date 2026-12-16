@@ -5,7 +5,7 @@ Subject: [PATCH] arm64: dts: mediatek: enable BPI-R3 Mini eMMC
 
 The board DTS supplies pins and regulators but leaves mmc0 disabled with
 inherited 1-bit capabilities, so the only writable boot medium never
-probes. Enable 8-bit HS200 and keep unvalidated HS400 disabled.
+probes. Enable four-bit HS200 and keep unvalidated HS400 disabled.
 
 Signed-off-by: SuperKali <hello@superkali.me>
 ---
@@ -20,8 +20,8 @@ index e2a2fea7adf09..aadf67b3ce3eb 100644
  };
  
  &mmc0 {
-+	bus-width = <8>;
-+	max-frequency = <200000000>;
++	bus-width = <4>;
++	max-frequency = <104000000>;
  	pinctrl-names = "default", "state_uhs";
  	pinctrl-0 = <&mmc0_pins_default>;
  	pinctrl-1 = <&mmc0_pins_uhs>;
