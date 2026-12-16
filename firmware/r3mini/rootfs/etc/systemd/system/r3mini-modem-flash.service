@@ -1,0 +1,10 @@
+[Unit]
+Description=Explicit Quectel RM520N-GL firmware update
+After=ModemManager.service
+Wants=ModemManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/r3mini-modem/flash.py
+TimeoutStartSec=infinity
+# Never enable this unit at boot. Start only after manual authorization.

@@ -6,6 +6,24 @@
 <section><h2>Radio control</h2><label>Network mode<select id="mode"><option value="4g|5g">5G preferred / LTE</option><option value="4g">LTE only</option><option value="5g">5G only</option><option value="any">Automatic</option></select></label><button data-action="mode">Apply mode</button><label>Band selection<input id="bands" value="any" placeholder="eutran-3|eutran-7"></label><button data-action="bands">Apply bands</button><label>Operator code (blank = home)<input id="operator" placeholder="20820"></label><div class="buttons"><button data-action="register">Register</button><button data-action="scan">Scan networks</button></div></section>
 <section><h2>SIM security</h2><label>PIN / New PIN<input id="pin" inputmode="numeric" type="password" maxlength="8"></label><label>PUK (optional)<input id="puk" inputmode="numeric" type="password" maxlength="8"></label><div class="buttons"><button data-action="pin">Unlock SIM</button><button data-action="puk">Unblock SIM</button></div><p class="muted">Wrong codes can block the SIM. Verify codes before submitting.</p></section>
 <section><h2>Messages</h2><label>Recipient<input id="number" placeholder="+336…" type="tel"></label><label>Message<textarea id="message" maxlength="500" rows="3"></textarea></label><div class="buttons"><button data-action="send-sms" class="primary">Send SMS</button><button data-action="sms">Read inbox</button></div><label>SMS ID<input id="smsid" inputmode="numeric"></label><button data-action="delete-sms">Delete SMS</button></section>
-<section><h2>Modem maintenance</h2><div class="buttons"><button data-action="enable">Enable</button><button data-action="disable">Disable</button><button data-action="reset">Reset modem</button><button data-action="signal">Enable signal monitoring</button><button id="refresh">Refresh</button></div><p class="muted">Radio changes or reset may disconnect mobile data.</p></section>
+<section><h2>Quectel advanced controls</h2>
+<p class="muted">Use Ethernet for these controls. ModemManager temporarily releases the modem and mobile data disconnects.</p>
+<label class="check"><input type="checkbox" id="maintenance"> I have Ethernet access and accept temporary disconnection</label>
+<label>Band family<select id="bandkind"><option value="lte">LTE</option><option value="nsa">5G NSA</option><option value="sa">5G SA</option></select></label>
+<label>Band numbers (blank to read)<input id="vendorbands" placeholder="3:7:20:28"></label>
+<div class="buttons"><button data-action="vendor-bands">Read / set bands</button><button data-action="cells">Serving cell, neighbours &amp; carrier aggregation</button></div>
+<label>Cell lock<select id="cellkind"><option value="lte">LTE anchor</option><option value="sa">5G SA (experimental)</option></select></label>
+<label>EARFCN / NR-ARFCN<input id="freq" inputmode="numeric"></label><label>Physical cell ID<input id="pci" inputmode="numeric"></label>
+<label>NR subcarrier spacing (kHz)<select id="scs"><option>15</option><option>30</option><option>60</option><option>120</option><option>240</option></select></label>
+<label>NR band<input id="nrband" inputmode="numeric" placeholder="78"></label>
+<div class="buttons"><button data-action="cell-lock">Lock cell</button><button data-action="cell-unlock">Clear lock</button></div>
+<p class="muted">5G NSA cell locking is not supported. Use LTE anchor locking and NSA band control.</p>
+<label>Raw AT command<input id="at" value="AT+QGMR" maxlength="500"></label><button data-action="at">Send AT command</button>
+<p class="muted">Raw commands can change persistent settings. Verify each command independently.</p></section>
+<section><h2>Modem firmware</h2><p class="muted">Stage the vendor ARM64 QFirehose executable and a verified RM520N-GL package over SSH. No flashing occurs automatically.</p>
+<label class="check"><input type="checkbox" id="stablepower"> Stable power and wired connection verified</label>
+<label>Type FLASH RM520N-GL to authorize<input id="flashconfirm" autocomplete="off"></label>
+<div class="buttons"><button data-action="flash-status">Firmware status</button><button data-action="flash-start">Start verified flash</button></div>
+<p class="muted">Do not remove the modem or cut power during an upgrade.</p></section><section><h2>Modem maintenance</h2><div class="buttons"><button data-action="enable">Enable</button><button data-action="disable">Disable</button><button data-action="reset">Reset modem</button><button data-action="signal">Enable signal monitoring</button><button id="refresh">Refresh</button></div><p class="muted">Radio changes or reset may disconnect mobile data.</p></section>
 <section><h2>Live diagnostics</h2><pre id="details">Waiting for modem…</pre></section></div>
 <section aria-live="polite"><h2>Operation result</h2><pre id="result">Ready.</pre></section><footer>Local administration · ModemManager / NetworkManager</footer></main></body></html>

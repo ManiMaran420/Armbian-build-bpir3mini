@@ -1,0 +1,17 @@
+[connection]
+id=r3mini-cellular
+uuid=29d9713f-7e3a-4a05-a20c-da0f0b970f09
+type=gsm
+autoconnect=true
+
+[gsm]
+apn=ebouygtel.com
+home-only=true
+
+[ipv4]
+method=auto
+route-metric=650
+
+[ipv6]
+method=auto
+route-metric=650

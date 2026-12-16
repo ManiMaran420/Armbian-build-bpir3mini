@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import advanced
+import firmware_update
 from flask import Flask, request, jsonify, send_from_directory
 
 app = Flask(__name__)
@@ -119,7 +121,13 @@ def send_sms(index, number, message):
 
 
 def operation(action, d):
+    if action == "flash-status":
+        return firmware_update.status()
     index, info = discover()
+    if action == "flash-start":
+        return firmware_update.start(d, info)
+    if action in {"at", "vendor-bands", "cell-lock", "cell-unlock", "cells"}:
+        return advanced.perform(action, d, info)
     if action == "connect":
         return profile(d.get("apn"), d.get("ip"), d.get("roaming", False))
     if action == "disconnect":
@@ -235,7 +243,7 @@ def action():
                 return jsonify(error="Another modem operation is running."), 409
             result = operation(d["action"], d)
         return jsonify(result=result)
-    except Error as exc:
+    except (Error, advanced.AdvancedError, firmware_update.UpdateError) as exc:
         return jsonify(error=str(exc)), 400
     except Exception:
         return jsonify(error="Modem operation failed. Check ModemManager logs."), 400
