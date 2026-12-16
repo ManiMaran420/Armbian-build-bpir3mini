@@ -1,22 +1,37 @@
 #!/bin/bash
 # Prepare verified ARM64 release payloads on the host; install in the chroot.
 set -euo pipefail
-[[ $# -eq 2 ]] || { echo "Usage: $0 --prepare DEST | --install SOURCE" >&2; exit 2; }
+[[ $# -eq 2 ]] || { echo "Usage: $0 --prepare DEST | --validate SOURCE | --smoke-test SOURCE | --install SOURCE" >&2; exit 2; }
 mode=$1
 payload=$(realpath -m "$2")
+script_dir=$(dirname "$(realpath "$0")")
 services=(casaos-gateway casaos-message-bus casaos-user-service casaos-local-storage casaos-app-management casaos)
+configs=(gateway.ini message-bus.conf user-service.conf local-storage.conf app-management.conf casaos.conf)
+fail() { printf 'CasaOS: %s\n' "$*" >&2; exit 1; }
+require_file() { [[ -s "$1" ]] || fail "missing or empty file: $1"; }
+require_executable() { [[ -s "$1" && -x "$1" ]] || fail "missing or non-executable binary: $1"; }
+
 validate_payload() {
-    local sysroot="$1/sysroot"
+    local source="$1" sysroot="$1/sysroot" svc config metadata
     for svc in "${services[@]}"; do
-        test -x "$sysroot/usr/bin/$svc"
-        test -s "$sysroot/usr/lib/systemd/system/$svc.service"
+        require_executable "$sysroot/usr/bin/$svc"
     done
-    test -x "$sysroot/usr/bin/casaos-cli"
-    test -s "$sysroot/usr/lib/systemd/system/rclone.service"
-    test -s "$sysroot/var/lib/casaos/www/index.html"
-    test -d "$1/catalog/Apps"
-    test -s "$1/releases.sha256"
-    test -s "$sysroot/etc/casaos/gateway.ini.sample" || test -s "$sysroot/etc/casaos/gateway.ini"
+    for svc in "${services[@]}" rclone; do
+        require_file "$sysroot/usr/lib/systemd/system/$svc.service"
+    done
+    require_executable "$sysroot/usr/bin/casaos-cli"
+    require_file "$sysroot/var/lib/casaos/www/index.html"
+    for config in "${configs[@]}"; do
+        [[ -s "$sysroot/etc/casaos/$config" || -s "$sysroot/etc/casaos/$config.sample" ]] \
+            || fail "missing config: $config (or .sample)"
+    done
+    [[ -d "$source/catalog/Apps" ]] || fail "missing catalog/Apps"
+    for metadata in category-list.json featured-apps.json recommend-list.json; do
+        require_file "$source/catalog/$metadata"
+    done
+    [[ -n "$(find "$source/catalog/Apps" -name docker-compose.yml -type f -print -quit)" ]] \
+        || fail "catalog contains no app docker-compose.yml files"
+    require_file "$source/releases.sha256"
 }
 prepare() (
     [[ ! -e "$payload" ]] || { echo "Payload must not already exist: $payload" >&2; exit 1; }
@@ -67,53 +82,70 @@ PY
     fetch https://github.com/IceWhaleTech/CasaOS-AppStore/releases/download/v2.0.25/main.zip main.zip
     echo "397fd76177faa6cfd0c6c9fdc71bd1876fb2ac27ed8f4d51ae57c94c6f9438ce  main.zip" | sha256sum -c -
     record main.zip
-    mkdir catalog
-    unzip -q main.zip -d catalog
-    mapfile -t roots < <(find catalog -maxdepth 3 -type d -name Apps)
-    (( ${#roots[@]} == 1 ))
     mkdir stage
     mv build/sysroot stage/sysroot
-    mv "$(dirname "${roots[0]}")" stage/catalog
+    # The release is a sysroot ZIP, not the AppStore source repository.
+    python3 "$script_dir/extract-casaos-catalog.py" main.zip stage/catalog
     cp releases.sha256 stage/
     validate_payload "$work/stage"
+    # Run the same offline install into an empty disposable root before kernel
+    # compilation. Do not execute ARM64 binaries or start any host services.
+    mkdir smoke-root
+    install_payload "$work/stage" "$work/smoke-root"
     mv stage "$payload"
     echo 'Verified all CasaOS ARM64 archives, UI, catalog and service layout.'
 )
 install_payload() {
-    [[ "$(dpkg --print-architecture)" == arm64 ]] || exit 1
-    validate_payload "$payload"
-    cd "$payload"
+    local source="$1" root="${2%/}" svc config sample target
+    validate_payload "$source"
     # Use the release sysroot, not the live installer (which starts Docker and services).
-    [[ -d sysroot && -s sysroot/var/lib/casaos/www/index.html ]]
-    cp -a --no-preserve=ownership sysroot/. /
-    find sysroot -type f -printf '/%P\n' > /var/lib/casaos/manifest
-    echo /var/lib/casaos/manifest >> /var/lib/casaos/manifest
-    install -d /var/lib/casaos/{db,apps,appstore,conf} /var/log/casaos /DATA
-    for sample in /etc/casaos/*.sample; do
-        [[ -s "$sample" ]]
+    mkdir -p "$root/"
+    cp -a --no-preserve=ownership "$source/sysroot/." "$root/"
+    find "$source/sysroot" -type f -printf '/%P\n' > "$root/var/lib/casaos/manifest"
+    echo /var/lib/casaos/manifest >> "$root/var/lib/casaos/manifest"
+    install -d "$root/var/lib/casaos"/{db,apps,appstore,conf} "$root/var/log/casaos" "$root/DATA"
+
+    for config in "${configs[@]}"; do
+        target="$root/etc/casaos/$config"
+        sample="$target.sample"
+        [[ -s "$target" ]] || cp -a "$sample" "$target"
+        require_file "$target"
+    done
+    # Also install any additional upstream sample configs.
+    shopt -s nullglob
+    for sample in "$root"/etc/casaos/*.sample; do
         target=${sample%.sample}
         [[ -e "$target" ]] || cp -a "$sample" "$target"
     done
-    sed -i 's/^port=.*/port=80/' /etc/casaos/gateway.ini
+    sed -i 's/^port=.*/port=80/' "$root/etc/casaos/gateway.ini"
+    grep -q '^port=80$' "$root/etc/casaos/gateway.ini" || fail "gateway port configuration failed"
 
-    install -d /var/lib/casaos/appstore/default
-    cp -a --no-preserve=ownership catalog/. /var/lib/casaos/appstore/default/
-    install -m 0644 releases.sha256 /var/lib/casaos/r3mini-release-checksums.txt
+    install -d "$root/var/lib/casaos/appstore/default"
+    cp -a --no-preserve=ownership "$source/catalog/." "$root/var/lib/casaos/appstore/default/"
+    install -m 0644 "$source/releases.sha256" "$root/var/lib/casaos/r3mini-release-checksums.txt"
+    require_file "$root/var/lib/casaos/www/index.html"
+    require_file "$root/var/lib/casaos/appstore/default/category-list.json"
 
-    for svc in "${services[@]}"; do
-        test -x "/usr/bin/$svc"
-        test -s "/usr/lib/systemd/system/$svc.service"
-        systemctl --root=/ enable "$svc.service"
+    for svc in "${services[@]}" rclone; do
+        systemctl --root="${root:-/}" enable "$svc.service"
+        systemctl --root="${root:-/}" is-enabled --quiet "$svc.service" || fail "could not enable $svc"
     done
-    test -x /usr/bin/casaos-cli
-    test -s /var/lib/casaos/www/index.html
-    systemctl --root=/ enable rclone.service
     # Avoid enabling USB auto-mount or formatting any user drives.
-    echo 'CasaOS binaries, UI, default catalog, configuration and services installed.'
-
+    echo 'CasaOS binaries, UI, default catalog, configuration and services installed (offline).'
 }
+
 case "$mode" in
     --prepare) prepare ;;
-    --install) install_payload ;;
+    --validate) validate_payload "$payload" ;;
+    --smoke-test)
+        smoke_root=$(mktemp -d)
+        trap 'rm -rf "$smoke_root"' EXIT
+        install_payload "$payload" "$smoke_root"
+        ;;
+    --install)
+        [[ "$(dpkg --print-architecture)" == arm64 ]] || fail "target must be arm64"
+        require_executable /usr/bin/rclone
+        install_payload "$payload" /
+        ;;
     *) exit 2 ;;
 esac

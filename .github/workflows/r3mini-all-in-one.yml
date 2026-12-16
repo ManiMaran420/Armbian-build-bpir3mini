@@ -44,31 +44,29 @@ jobs:
           /usr/bin/python3 -m unittest discover -s firmware/r3mini/tests -v
           for script in firmware/r3mini/build.sh firmware/r3mini/customize-image.sh firmware/r3mini/install-casaos.sh; do bash -n "$script"; done
           for script in firmware/r3mini/rootfs/usr/local/sbin/*; do bash -n "$script"; done
+      - name: Verify and smoke-test CasaOS payload
+        run: bash firmware/r3mini/build.sh --prepare-only
       - name: Prepare build dependencies
         run: |
           sudo ./compile.sh requirements
           sudo chown -R "$USER:$USER" .
       - name: Build firmware image
-        run: bash firmware/r3mini/build.sh
+        run: bash firmware/r3mini/build.sh --build-prepared
       - name: Check image and boot files
         run: |
           set -e
           ls -lh output/images
-          shopt -s nullglob
-          images=(output/images/*.img.xz)
-          bl2=(output/images/*.bl2.img)
-          fip=(output/images/*.fip.bin)
-          (( ${#images[@]} && ${#bl2[@]} && ${#fip[@]} ))
-          (cd output/images && sha256sum *.img.xz *.bl2.img *.fip.bin > SHA256SUMS)
+          python3 firmware/r3mini/package-firmware.py output/images output/r3mini-release
+          (cd output/r3mini-release && sha256sum -c SHA256SUMS)
       - name: Upload firmware
         uses: actions/upload-artifact@v4
         with:
           name: r3mini-noble-all-in-one
           path: |
-            output/images/*.img.xz
-            output/images/*.bl2.img
-            output/images/*.fip.bin
-            output/images/SHA256SUMS
+            output/r3mini-release/*.img.xz
+            output/r3mini-release/*.bl2.img
+            output/r3mini-release/*.fip.bin
+            output/r3mini-release/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
       - name: Upload build logs

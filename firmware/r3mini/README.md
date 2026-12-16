@@ -17,7 +17,11 @@ Run the BPI R3 Mini all-in-one workflow or build on an Armbian-supported Linux h
 bash firmware/r3mini/build.sh
 ```
 
-Download the image, BL2, FIP and SHA256SUMS from the workflow. The eMMC image
+Download the image, raw BL2 and FIP, and SHA256SUMS from the workflow
+artifact `r3mini-noble-all-in-one`. The packaging step handles Armbian's
+compressed bootloader outputs, checks the XZ stream, GPT and FIP headers,
+and generates a manifest for the exact shipped files. Verify it with
+`sha256sum -c SHA256SUMS`. The eMMC image
 cannot contain boot0. Keep the existing working BL2 and NAND recovery. Verify the
 partition layout and bootloader compatibility before flashing anything. Back up
 eMMC, boot0, boot1 and the NVMe drive. Do not write the eMMC image to NAND.
@@ -29,9 +33,14 @@ Complete Armbian account setup. Connect Ethernet. Open the board IP in your brow
 Create a CasaOS account. The installed dashboard and default catalog do not require
 an installer download. Individual container images and catalog updates require Internet.
 CasaOS uses official, pinned component releases. See install-casaos.sh.
-The host build verifies all published SHA256 checksums, binaries, UI, catalog
-and service files before invoking Armbian, then installs the prepared payload into
-the image without another CasaOS download. LocalStorage v0.4.5 is an upstream
+The workflow first verifies all published SHA256 checksums, binaries, UI,
+configuration templates, catalog and service files. The pinned AppStore ZIP
+contains the catalog in `build/sysroot/var/lib/casaos/appstore/default.new`;
+only that catalog is extracted. The same offline installation routine is
+smoke-tested in a disposable host directory (including service enablement)
+before Armbian compiles. ARM64 binaries are not executed in this check. The
+prepared payload is then installed into the target image without another
+CasaOS download. LocalStorage v0.4.5 is an upstream
 prerelease selected because v0.4.4 ARM64 failed the published checksum. If any
 verification fails, the build stops; no checksum exceptions are enabled.
 Confirm service startup on the board:
