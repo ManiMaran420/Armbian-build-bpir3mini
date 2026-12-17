@@ -1,0 +1,3 @@
+# Security policy for this fork
+
+This fork contains Armbian build scripts and R3 Mini device work. Keep modem SMS, SIM/IMEI/IMSI identifiers, raw AT results, network maps, DHCP leases, VPN settings, screenshots and passwords private. Keep local control APIs confined to loopback and use authenticated SSH forwarding. Do not expose firmware flash operations or raw radio commands to the WAN. Report vulnerabilities privately through GitHub private reporting when available. External Armbian contact-preference welcome messages are disabled for this fork; contributors need only GitHub to propose updates.
