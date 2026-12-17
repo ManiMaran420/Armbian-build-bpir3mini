@@ -1,0 +1,19 @@
+[Unit]
+Description=R3 Mini %i control socket
+After=local-fs.target
+Before=docker.service
+
+[Service]
+Environment=LC_ALL=C
+ExecStart=/usr/bin/python3 -I -B /opt/r3-controls/agent.py %i
+Restart=on-failure
+RestartSec=3
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=full
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

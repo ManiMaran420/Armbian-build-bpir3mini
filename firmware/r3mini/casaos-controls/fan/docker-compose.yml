@@ -1,0 +1,35 @@
+name: r3-fan
+services:
+  r3-fan:
+    image: python:3.12-alpine
+    container_name: r3-fan
+    command: ["python", "-I", "-B", "/app/web.py"]
+    user: "65532:65532"
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    environment:
+      APP: fan
+    volumes:
+      - /opt/r3-controls/web:/app:ro
+      - /var/lib/r3-fan:/control:ro
+    x-casaos:
+      envs:
+        - container: APP
+          description:
+            en_us: Application role
+x-casaos:
+  architectures: [arm64]
+  main: r3-fan
+  author: ManiMaran420
+  category: Utilities
+  hostname: "127.0.0.1"
+  scheme: http
+  port_map: "8891"
+  index: /
+  title:
+    en_us: R3 Fan Control
+  description:
+    en_us: R3 Mini Fan Control via the local SSH tunnel

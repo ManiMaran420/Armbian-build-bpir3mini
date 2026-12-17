@@ -1,0 +1,34 @@
+import os,json,socket,secrets
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from pathlib import Path
+mode=os.environ['APP']
+port=8891 if mode=='fan' else 8892
+key=Path('/control/key').read_text().strip()
+page=Path('/app/index.html').read_text().replace("'demo'",repr(mode),1).encode()
+class Web(BaseHTTPRequestHandler):
+    def reply(self,b,typ='application/json',code=200):
+        self.send_response(code)
+        self.send_header('Content-Type',typ)
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Frame-Options','DENY')
+        self.send_header('Content-Length',str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+    def do_GET(self):
+        if self.path!='/': return self.send_error(404)
+        self.reply(page,'text/html; charset=utf-8')
+    def do_POST(self):
+        if (self.path!='/api' or not secrets.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+key).encode())
+            or self.headers.get('Origin') not in ('http://127.0.0.1:'+str(port),'http://localhost:'+str(port))):
+            return self.reply(b'{}',code=403)
+        try:
+            n=int(self.headers['Content-Length'])
+            if not 0<n<400: raise ValueError()
+            with socket.socket(socket.AF_UNIX) as s:
+                s.settimeout(50)
+                s.connect('/control/control')
+                s.sendall(json.dumps(json.loads(self.rfile.read(n))).encode()+b'\n')
+                self.reply(s.makefile('rb').readline())
+        except Exception:
+            self.reply(b'{"error":"Control service unavailable"}',code=503)
+ThreadingHTTPServer(('127.0.0.1',port),Web).serve_forever()

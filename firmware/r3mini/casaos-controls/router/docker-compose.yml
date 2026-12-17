@@ -1,0 +1,35 @@
+name: r3-router
+services:
+  r3-router:
+    image: python:3.12-alpine
+    container_name: r3-router
+    command: ["python", "-I", "-B", "/app/web.py"]
+    user: "65532:65532"
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    environment:
+      APP: router
+    volumes:
+      - /opt/r3-controls/web:/app:ro
+      - /var/lib/r3-router:/control:ro
+    x-casaos:
+      envs:
+        - container: APP
+          description:
+            en_us: Application role
+x-casaos:
+  architectures: [arm64]
+  main: r3-router
+  author: ManiMaran420
+  category: Utilities
+  hostname: "127.0.0.1"
+  scheme: http
+  port_map: "8892"
+  index: /
+  title:
+    en_us: R3 Router
+  description:
+    en_us: R3 Mini Router via the local SSH tunnel
