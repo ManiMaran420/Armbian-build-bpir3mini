@@ -23,6 +23,14 @@ if [[ -f $dest/modem.py ]]; then
     install -d -m700 "$backup"
     cp -a "$dest"/{app.js,index.html,style.css} "$backup/"
     echo "Original modem UI saved in $backup"
+    current=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read().strip()).hexdigest())' "$dest/modem.py")
+    if [[ $current = 0ea4906f7541c960f262f54a7aa174dca0cf65dce271361efaeaab8e623c3a70 ]]; then
+        cp -a "$dest/modem.py" "$backup/"
+        install -m644 "$modem/modem.py" "$dest/"
+        systemctl reload-or-restart r3mini-modem.service
+    elif ! cmp -s "$modem/modem.py" "$dest/modem.py"; then
+        echo "Custom modem backend preserved. USSD and multiline SMS may be unavailable."
+    fi
 else
     for tool in /usr/bin/gunicorn nmcli mmcli; do command -v "$tool" >/dev/null || { echo "Missing $tool. See README."; exit 1; }; done
     /usr/bin/python3 -c 'import flask, serial, dbus'

@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 grep -aq 'bananapi,bpi-r3mini' /sys/firmware/devicetree/base/compatible || { echo "Board mismatch"; exit 1; }
 for tool in systemctl python3 docker ip nmcli mmcli; do command -v "$tool" >/dev/null || { echo "Missing $tool"; exit 1; }; done
 docker info >/dev/null
-python3 -B -m unittest -v test_controls test_web
+python3 -B -m unittest -v test_controls test_web test_fusion
 install -d -m755 /opt/r3-controls/web
 install -m644 agent.py /opt/r3-controls/
 install -m644 web.py index.html /opt/r3-controls/web/

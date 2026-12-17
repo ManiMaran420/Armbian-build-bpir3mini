@@ -102,7 +102,15 @@ def profile(apn, ip_type, roaming):
 
 def sms_objects(index):
     paths = SMS.findall(mm("-m", index, "--messaging-list-sms"))
-    return [(path, kv(mm("-s", path, "--output-keyvalue"))) for path in paths]
+    messages = []
+    for path in paths:
+        sms = json.loads(mm("-s", path, "--output-json"))["sms"]
+        fields = {"sms." + group + "." + key: value
+                  for group in ("content", "properties")
+                  for key, value in sms.get(group, {}).items()
+                  if key in ("number", "text", "timestamp", "state", "pdu-type")}
+        messages.append((path, fields))
+    return messages
 
 
 def send_sms(index, number, message):
@@ -178,6 +186,11 @@ def operation(action, d):
         else:
             iface.SendPin(pin, timeout=30)
         return "SIM request completed."
+    if action == "ussd":
+        code = d.get("code")
+        if not isinstance(code, str) or not re.fullmatch(r"\*[0-9*]{1,30}#", code):
+            raise Error("Enter a USSD code beginning with * and ending with #.")
+        return mm("-m", index, "--3gpp-ussd-initiate=" + code, timeout=60)
     if action == "sms":
         return sms_objects(index)
     if action == "send-sms":

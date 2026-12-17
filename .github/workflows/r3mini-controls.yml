@@ -1,0 +1,34 @@
+name: R3 Mini CasaOS controls
+on:
+  workflow_dispatch:
+  push:
+    branches: [r3mini-casaos-controls]
+    paths:
+      - 'firmware/r3mini/casaos-controls/**'
+      - 'firmware/r3mini/rootfs/opt/r3mini-modem/**'
+      - '.github/workflows/r3mini-controls.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate controls
+        working-directory: firmware/r3mini/casaos-controls
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest -v
+          node test_ui.js
+          bash -n install.sh
+          bash -n install-modem.sh
+          systemd-analyze verify "$PWD/r3-control@.service"
+          for role in fan router; do
+            docker compose -f "$role/docker-compose.yml" config -q
+          done
+      - name: Exercise loopback dashboards and local sockets
+        working-directory: firmware/r3mini/casaos-controls
+        run: bash smoke.sh

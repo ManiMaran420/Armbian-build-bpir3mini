@@ -2,6 +2,16 @@
 
 Two ARM64 apps for the BPI-R3 Mini running Armbian. This version includes the modem and SMS pages on port 8787. The earlier hosted demo shows the previous design only. This is a hardware-untested first release.
 
+## Firmware mapping
+
+Built against the read-only BananaWRT 25.12.2 stable image 371bc8c, ImmortalWrt r38135. The two apps and the modem service adapt selected LuCI views to Armbian. These are separate from the original firmware package scripts.
+
+- Fan Control has status and configuration tabs. Temperature history is held in memory for up to 24 hours. An optional 60–75 °C boost threshold is saved across boots. First test airflow manually. The threshold is disabled by default.
+- Interfaces, bridges, Wi-Fi, routing, DHCP, DNS and nftables pages report live state. The six Firewall tabs are read-only and do not replace Docker rules. Port forwards include redirects. NAT control is via LAN sharing. No firewall or DNS editor is included.
+- NetworkManager can activate existing WireGuard and OpenVPN profiles. Use a separate wired management route. A VPN can change DNS, routes or your SSH connection. No keys are imported.
+- Optional system tools include nftables, iw, wireguard-tools, vnstat, network-manager-openvpn and resolvectl. Missing probes report unavailable. Do not start a system-wide firewall service just to display existing nftables rules.
+- ModemManager manages MBIM and QMI. This package does not solve USB cold-boot enumeration or change kernel APST.
+
 ## Install
 
 Copy the full apps directory from the ZIP to the board. In a Git checkout keep firmware/r3mini/rootfs beside casaos-controls. Use a trusted wired connection. Requires Python 3.9+, systemd, Docker, iproute2, NetworkManager, ModemManager and CasaOS. NetworkManager shared mode also needs dnsmasq-base and a working NAT backend. The existing r3mini-all-in-one image supplies the cellular profile. On other installations the app can still display routes, but cellular activation needs that same UUID.
@@ -29,9 +39,9 @@ Open http://127.0.0.1:8891/ and http://127.0.0.1:8892/ in the browser on that PC
 
 - Adapted the LuCI OpenWrt 2020 header and sidebar from https://github.com/openwrt/luci/tree/openwrt-24.10/themes/luci-theme-openwrt-2020 (Apache-2.0, see Apache-2.0.txt). System fonts replace the theme font. The Armbian controls use custom forms. The fan page is an adaptation. It does not import LuCI fan scripts.
 - Menu references are https://github.com/SuperKali/luci-app-modemband and https://github.com/4IceG/luci-app-sms-tool-js. This is a separate Armbian interface. No BananaWRT image or proprietary packages are installed.
-- SMS Messages lists received texts stored on the modem. Search, reply, send and delete use the authenticated modem service. Verify recipient, message, SIM plan and charges before sending. Deletion is permanent. The existing mmcli key-value parser can truncate multiline SMS. No automated SMS forwarding or USSD is included.
+- SMS Messages lists received texts stored on the modem. Search, reply, send and delete use the authenticated modem service. Verify recipient, message, SIM plan and charges before sending. Deletion is permanent. The bundled backend reads JSON to preserve multiline messages. USSD supports one carrier request. Export individual texts manually. No automatic deletion or forwarding.
 - Use Ethernet and confirm maintenance mode for vendor band queries or changes. Even reading vendor bands can disconnect data. Blank reads the selection. Only enter bands supported by your modem and network. Firmware flashing requires separate verified firmware, tools and the all-in-one flash service. This package does not install that service.
-- For modem UI only run sudo bash install-modem.sh. With an existing compatible service the installer replaces only the web assets, saving the previous ones in the printed backup directory. To restore, copy those three files back to /opt/r3mini-modem/ and reload the browser. On a fresh install it creates the service and, if missing, a Bouygues profile with autoconnect initially disabled. Disable a newly installed service with sudo systemctl disable --now r3mini-modem. Do not remove a preexisting service.
+- For modem UI only run sudo bash install-modem.sh. The installer backs up the old web files. It also backs up and upgrades the modem backend when it matches the previous bundled version, restarting the service. Custom backends are retained. To restore, copy the backed-up files to /opt/r3mini-modem/ and restart r3mini-modem. Avoid installing during modem maintenance. On a fresh install it creates the service and, if missing, a Bouygues profile with autoconnect initially disabled. Disable a newly installed service with sudo systemctl disable --now r3mini-modem. Do not remove a preexisting service.
 - Run node test_ui.js from this directory to exercise simulated UI actions without contacting a modem.
 
 ## Access controls

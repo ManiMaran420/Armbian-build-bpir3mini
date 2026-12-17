@@ -235,15 +235,15 @@ pre{background:#f1f5f7;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;
 @media(max-width:780px){#maincontainer{display:block}#mainmenu{max-width:none;padding:8px}#mainmenu ul,#mainmenu li>ul,#mainmenu li.active>ul{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0}#mainmenu .group{display:none}#maincontent{padding:16px}#menubar .distversion{display:none}#menubar .hostname{font-size:20px}#menubar{gap:9px;padding:0 10px}.metrics{display:block}.metrics article{display:flex}.metrics strong{font-size:16px}td{min-width:110px}.tabs a{padding:9px}}
 </style><body><div id="menubar"><span class="mark">R3</span><span class="hostname">BPI-R3 Mini</span><span class="distversion">Armbian · CasaOS</span><div id="indicators"><span id="badge">Local</span></div></div>
 <div id="maincontainer"><nav id="mainmenu"><div><ul class="l1">
-<li class="active"><a class="group" href="http://127.0.0.1:8892/">Network</a><ul><li id="nav-router"><a href="http://127.0.0.1:8892/">Router overview</a></li></ul></li>
+<li class="active"><a class="group" href="http://127.0.0.1:8892/">Network</a><ul><li id="nav-router"><a href="http://127.0.0.1:8892/">Router overview</a></li><li id="nav-interfaces"><a href="http://127.0.0.1:8892/#interfaces">Interfaces</a></li><li id="nav-wireless"><a href="http://127.0.0.1:8892/#wireless">Wireless</a></li><li id="nav-switch"><a href="http://127.0.0.1:8892/#switch">Switch</a></li><li id="nav-routing"><a href="http://127.0.0.1:8892/#routing">Routing</a></li><li id="nav-dhcp"><a href="http://127.0.0.1:8892/#dhcp">DHCP</a></li><li id="nav-dns"><a href="http://127.0.0.1:8892/#dns">DNS</a></li><li id="nav-diagnostics"><a href="http://127.0.0.1:8892/#diagnostics">Diagnostics</a></li><li id="nav-zones"><a href="http://127.0.0.1:8892/#zones">Firewall</a></li><li id="nav-traffic"><a href="http://127.0.0.1:8892/#traffic">Traffic Monitor</a></li><li id="nav-monitor"><a href="http://127.0.0.1:8892/#monitor">Connection Monitor</a></li></ul></li>
 <li class="active"><a class="group" href="http://127.0.0.1:8787/">Modem</a><ul>
-<li id="nav-status"><a href="http://127.0.0.1:8787/#status">Modem status</a></li>
+<li id="nav-status"><a href="http://127.0.0.1:8787/#status">3G/4G/5G connection</a></li>
 <li id="nav-bands"><a href="http://127.0.0.1:8787/#lte">Preferred LTE/5G Bands</a></li>
 <li id="nav-sms"><a href="http://127.0.0.1:8787/#inbox">SMS Messages</a></li>
 <li id="nav-tools"><a href="http://127.0.0.1:8787/#tools">Modem tools</a></li></ul></li>
-<li class="active"><a class="group" href="http://127.0.0.1:8891/">System</a><ul><li id="nav-fan"><a href="http://127.0.0.1:8891/">Fan control</a></li></ul></li>
+<li class="active"><a class="group" href="http://127.0.0.1:8892/#wireguard">VPN</a><ul><li id="nav-wireguard"><a href="http://127.0.0.1:8892/#wireguard">WireGuard</a></li><li id="nav-openvpn"><a href="http://127.0.0.1:8892/#openvpn">OpenVPN</a></li></ul></li><li class="active"><a class="group" href="http://127.0.0.1:8891/">System</a><ul><li id="nav-fan"><a href="http://127.0.0.1:8891/">Fan Control</a></li></ul></li>
 </ul></div></nav><main id="maincontent">
-<h1 id="heading"></h1><p role="status" id="msg"></p><div id="view"></div></main></div><footer class="luci" id="foot"></footer><dialog id="login"><form id="form"><h2>Unlock controls</h2><p>Enter the local access key printed by the installer.</p><input type="password" id="pass" required autocomplete="current-password"><button class="primary">Unlock</button></form></dialog>
+<h1 id="heading"></h1><button id="refreshNet" hidden onclick="request()">Refresh</button><p role="status" id="msg"></p><div id="view"></div></main></div><footer class="luci" id="foot"></footer><dialog id="login"><form id="form"><h2>Unlock controls</h2><p>Enter the local access key printed by the installer.</p><input type="password" id="pass" required autocomplete="current-password"><button class="primary">Unlock</button></form></dialog>
 <script>
 const app='demo', $=id=>document.getElementById(id)
 let mode,key='',busy=false,historyCPU=[]
@@ -251,14 +251,20 @@ const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').rep
 const line=(a,b)=>'<div class="line"><span>'+esc(a)+'</span><b>'+esc(b||'—')+'</b></div>'
 const btn=(a,t,c='')=>'<button class="'+c+'" onclick="request(\''+a+'\')">'+t+'</button>'
 const temp=t=>t==null?'—':Number(t).toFixed(1)+'°'
+let span=900
 function fan(d){
- let active=d.left>0
- if(d.CPU!=null){historyCPU.push(d.CPU);historyCPU=historyCPU.slice(-60)}
- let pts=historyCPU.map((t,i)=>[400-(historyCPU.length-1-i)*6.7,100-Math.min(100,t)]).join(' ')
- return '<article><h2>Temperature and fan status</h2>'+line('CPU temperature',temp(d.CPU))+line('Cooling state',d.state==null?'—':d.state+' / 2')+'</article>'+
- '<article><h2>Fan control</h2>'+line('Mode',active?'Timed boost':'Automatic')+line('Time left',active?Math.ceil(d.left/60)+' min':'—')+'<div class="switch">'+(d.ready?btn('auto','Auto')+btn('boost','5 min','primary')+btn('long','15 min','primary'):'Monitoring only')+'</div><p>Boost requests the highest cooling state. Auto ends the timer and leaves thermal protection active.</p></article>'+
- '<article><div class="row"><h2>CPU history</h2><small>°C · 60 SAMPLES</small></div><svg class="chart" viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 10H400M0 50H400M0 90H400" stroke="#d7e6df" stroke-dasharray="4 4"/><polyline points="'+pts+'" fill="none" stroke="#168464" stroke-width="3"/></svg><small>0–100 °C &nbsp; · &nbsp; NEWEST AT RIGHT</small></article>'+
- '<article><h2>Hardware</h2>'+line('Processor','MediaTek MT7986A')+line('NVMe temperature',temp(d.SSD))+line('Fan driver',d.ready?'pwm-fan':'Unverified')+'</article>'
+ const config=location.hash==='#config'
+ const bar='<div class="tabs"><a class="'+(config?'':'on')+'" href="#status">Status</a><a class="'+(config?'on':'')+'" href="#config">Configuration</a></div>'
+ const setting=d.threshold||'off'
+ if(config)return bar+'<h2>General</h2>'+line('Kernel thermal control','Active policy retained')+line('CPU sampling','15 seconds')+line('Cooling driver',d.ready?'pwm-fan':'Monitor only')+
+ '<h2>Fan</h2><label>Additional full cooling above CPU temperature<select id="threshold">'+['off',60,65,70,75].map(x=>'<option value="'+x+'" '+(x===setting?'selected':'')+'>'+(x==='off'?'Kernel only':x+' °C')+'</option>').join('')+'</select></label><button class="primary" onclick="request(\'threshold\',document.getElementById(\'threshold\').value)">Save &amp; Apply</button>'+
+ '<p>The threshold only requests extra cooling. It never disables thermal protection. Verify airflow in timed boost before enabling.</p><h2>Modem and emergency</h2><p>No automatic radio or Wi-Fi shutdown. Modem temperature requires a supported sensor.</p>'
+ const history=d.history||[],end=history.at(-1)?.[0]||0
+ const trace=(col,color)=>'<polyline fill="none" stroke="'+color+'" stroke-width="2" vector-effect="non-scaling-stroke" points="'+history.filter(r=>r[0]>=end-span&&r[col]!=null).map(r=>[600*(1-(end-r[0])/span),110-Math.min(110,r[col])]).join(' ')+'"/>'
+ return bar+'<h2>Fan Control</h2>'+line('CPU temperature',temp(d.CPU))+line('NVMe temperature',temp(d.SSD))+line('Cooling state',d.state==null?'—':d.state+' / 2')+line('Mode',d.hot?'Temperature boost':d.left?'Timed boost':'Automatic')+line('Time left',d.left?Math.ceil(d.left/60)+' min':'—')+
+ '<div class="switch">'+(d.ready?btn('auto','Auto')+btn('boost','5 min','primary')+btn('long','15 min','primary'):'Monitoring only')+'</div><p>Auto cancels the timer. Temperature protection stays active.</p><h2>Temperature history</h2>'+
+ [[900,'15 min'],[3600,'1 h'],[21600,'6 h'],[86400,'24 h']].map(([n,t])=>'<button class="'+(span===n?'primary':'')+'" onclick="span='+n+';request()">'+t+'</button>').join('')+
+ '<svg class="chart" viewBox="0 0 600 110" preserveAspectRatio="none"><path d="M0 10H600M0 40H600M0 70H600M0 100H600" stroke="#d7e6df" stroke-dasharray="4 4"/>'+trace(1,'#007c99')+trace(2,'#b44b12')+'</svg><p><b style="color:#007c99">CPU</b> · <b style="color:#b44b12">NVMe</b> · 0–110 °C · '+history.length+' samples in memory</p>'
 }
 function router(d){
  let details=(d.routes||[]).map((v,i)=>line('Route '+(i+1),v)).join(''),clients=(d.clients||[]).map((v,i)=>line('Peer '+(i+1),v)).join('')
@@ -268,8 +274,46 @@ function router(d){
  '<article><h2>WAN traffic</h2>'+line('Received',fmt(d.rx))+line('Sent',fmt(d.tx))+'<p>Interface totals since the last counter reset.</p>'+details+'</article>'+
  '<article><h2>LAN sharing</h2>'+line('Shared interface',d.lan)+(d.lan?'<div class="switch">'+btn('stop','Stop sharing')+'</div>':d.ports?.length?'<div class="switch"><select id="port">'+d.ports.map(n=>'<option>'+esc(n)+'</option>').join('')+'</select>'+btn('share','Share internet','primary')+'</div>':'<p>No spare disconnected Ethernet port.</p>')+'<p>DHCP and NAT use the current default route. Connect only trusted devices.</p></article><article><h2>LAN neighbors</h2>'+(clients||'<p>No cached IPv4 peers.</p>')+'</article>'
 }
-async function request(action='status'){
+const pages={interfaces:'Interfaces',wireless:'Wireless',switch:'Switch',routing:'Routing',dhcp:'DHCP',dns:'DNS',diagnostics:'Diagnostics',zones:'General Settings',forwards:'Port Forwards',rules:'Traffic Rules',snats:'NAT Rules',ipsets:'IP Sets',custom:'Custom Rules',wireguard:'WireGuard',openvpn:'OpenVPN',traffic:'Traffic Monitor',monitor:'Connection Monitor'}
+const firewall=['zones','forwards','rules','snats','ipsets','custom']
+function section(){
+ const id=location.hash.slice(1)
+ return mode==='router'&&Object.hasOwn(pages,id)?id:''
+}
+function tabs(ids,id){
+ return '<div class="tabs">'+ids.map(x=>'<a class="'+(x===id?'on':'')+'" href="#'+x+'">'+pages[x]+'</a>').join('')+'</div>'
+}
+function inspect(d){
+ let id=d.section,fire=firewall.includes(id),vpn=['openvpn','wireguard'].includes(id)
+ let output=fire?tabs(firewall,id):vpn?tabs(['wireguard','openvpn'],id):''
+ if(fire)output+='<p>Current kernel rules, including Docker and NetworkManager. No changes are made here. Translations in maps or legacy iptables may require separate inspection.</p>'
+ if(id==='dhcp'||id==='snats')output+='<p><a href="#overview">Manage DHCP and outbound NAT under LAN sharing →</a></p>'
+ if(id==='custom')output+='<p>All nftables rules are shown because rule ownership is not always available.</p>'
+ if(vpn){
+  output+='<h2>NetworkManager profiles</h2>'
+  if(!d.profiles.length)output+='<p>No matching profile. Configure the VPN on Armbian first.</p>'
+  for(const p of d.profiles){
+   output+=line(p.name,p.device||'Inactive')+'<button data-uid="'+esc(p.uid)+'" data-op="vpn-up">Connect</button><button data-uid="'+esc(p.uid)+'" data-op="vpn-down">Disconnect</button>'
+  }
+ }
+ for(const [name,value] of d.panels)output+='<article><h2>'+esc(name)+'</h2><pre>'+esc(value)+'</pre></article>'
+ return output
+}
+function pageTitle(){
+ const id=section()
+ $('refreshNet').hidden=!id
+ $('heading').textContent=mode==='fan'?'Fan Control':firewall.includes(id)?'Firewall':pages[id]||'Router overview'
+ for(const el of document.querySelectorAll('#mainmenu li[id]'))el.classList.toggle('selected',el.id==='nav-'+(firewall.includes(id)?'zones':id||mode))
+}
+function go(){pageTitle();$('view').replaceChildren();request()}
+window.onhashchange=go
+
+async function request(action='status',uid=''){
  if(busy||!key)return
+ const chosen=section(),startHash=location.hash
+ if(chosen&&action==='status')action='inspect'
+ if(action==='threshold'&&uid!=='off'&&!confirm('Have you verified that boost increases airflow on this board?'))return
+ if(action.startsWith('vpn-')&&!confirm('Change VPN connection? Routing and DNS can change. Keep an independent wired management path open.'))return
  const port=$('port')?.value
  if(action==='share'&&!confirm('Start DHCP and NAT on '+port+'? Use a dedicated port on an isolated LAN. Board services may become reachable.'))return
  if(action==='stop'&&!confirm('Disconnect LAN clients and remove the sharing profile?'))return
@@ -277,17 +321,19 @@ async function request(action='status'){
  busy=true
  try{
  let d
- $('msg').textContent=action==='status'?'Reading board…':'Applying…'
- let res=await fetch('/api',{method:'POST',headers:{Authorization:'Bearer '+key},body:JSON.stringify({action,port})})
+ $('msg').textContent=['status','inspect'].includes(action)?'Reading board…':'Applying…'
+ let res=await fetch('/api',{method:'POST',headers:{Authorization:'Bearer '+key},body:JSON.stringify({action,port,uid,section:chosen})})
  if(res.status===403){key='';$('login').showModal();throw Error('Access key rejected')}
  d=await res.json()
+ if(startHash!==location.hash)return
  if(d.error&&!('ready' in d))throw Error(d.error)
  $('msg').textContent=d.error||'Updated '+new Date().toLocaleTimeString()
  $('msg').className=d.error?'warn':''
- $('view').innerHTML=mode==='fan'?fan(d):router(d)
+ $('view').innerHTML=mode==='fan'?fan(d):chosen?inspect(d):router(d)
+ $('view').querySelectorAll('[data-uid]').forEach(b=>b.onclick=()=>request(b.dataset.op,b.dataset.uid))
  if($('port')&&d.ports.includes(port))$('port').value=port
  }catch(e){$('msg').textContent=e.message;$('msg').className='warn'}
- finally{busy=false}
+ finally{busy=false;if(startHash!==location.hash)request()}
 }
 function show(m){
  mode=m
@@ -298,7 +344,7 @@ function show(m){
 }
 $('form').onsubmit=e=>{e.preventDefault();key=$('pass').value;$('pass').value='';$('login').close();request()}
 $('login').oncancel=e=>e.preventDefault()
-if(app==='fan'||app==='router'){show(app);$('login').showModal()}
+if(app==='fan'||app==='router'){show(app);pageTitle();$('login').showModal()}
 else $('msg').textContent='Open this page through the installed CasaOS app.'
-setInterval(()=>{if(!document.hidden&&document.activeElement?.tagName!=='SELECT')request()},5000)
+setInterval(()=>{if(!document.hidden&&location.hash!=='#config'&&!section()&&document.activeElement?.tagName!=='SELECT')request()},5000)
 </script></html>
