@@ -37,4 +37,8 @@ CHECK
         docker compose -f "$app/docker-compose.yml" up -d
     fi
 done
+bash ./install-modem.sh
+for container in r3-fan r3-router; do
+    if [[ $(docker inspect --format "{{.State.Running}}" "$container" 2>/dev/null || true) = true ]] && [[ $(docker inspect --format '{{range .Mounts}}{{.Source}} {{end}}' "$container") = *"/opt/r3-controls/web "* ]]; then docker restart "$container"; fi
+done
 echo "Host ready. Unless using --compose, import the two docker-compose.yml files separately in CasaOS."

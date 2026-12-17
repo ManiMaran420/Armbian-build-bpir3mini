@@ -16,25 +16,113 @@ async function refresh() {
     $("connection").textContent = info["modem.generic.state"] || "—";
     $("network").textContent = info["modem.3gpp.operator-name"] || info["modem.generic.access-technologies.value[1]"] || "—";
     $("quality").textContent = (info["modem.generic.signal-quality.value"] || "—") + "%";
+    const readings=Object.entries(signal||{}).filter(([k,v])=>/\.(rsrp|rsrq|snr|sinr|rssi)$/.test(k)&&v!=='--');
+    $('signals').replaceChildren();
+    $('signals').textContent=readings.length?'':'No measurements. Enable signal monitoring under Modem tools → Maintenance.';
+    for(const [key,value] of readings){
+      const row=document.createElement('div'),name=document.createElement('span'),number=document.createElement('strong');
+      row.className='line';name.textContent=key.split('.').slice(-2).join(' ').toUpperCase();
+      number.textContent=value+(/(rsrp|rssi)$/.test(key)?' dBm':' dB');
+      row.append(name,number);$('signals').append(row);
+    }
     $("details").textContent = Object.entries({...info,...signal}).map(([k,v])=>k.replace(/^modem\./,"")+": "+v).join("\n");
-  } catch(e) { $("badge").textContent = "Modem unavailable"; $("details").textContent = e.message; for(const key of ["connection","network","quality"]) $(key).textContent="—"; }
+  } catch(e) { $("signals").textContent="Unavailable"; $("badge").textContent = "Modem unavailable"; $("details").textContent = e.message; for(const key of ["connection","network","quality"]) $(key).textContent="—"; }
 }
-async function perform(action) {
-  if(busy || (confirmations[action] && !confirm(confirmations[action]))) return;
-  busy = true;
-  document.querySelectorAll("button").forEach(b=>b.disabled=true);
-  $("result").textContent = "Working…";
-  const data={action,apn:$("apn").value,ip:$("ip").value,roaming:$("roaming").checked,
-    mode:$("mode").value,bands:$("bands").value,operator:$("operator").value,
-    number:$("number").value,message:$("message").value,id:$("smsid").value,
-    pin:$("pin").value,puk:$("puk").value,maintenance:$("maintenance").checked,
-    bandkind:$("bandkind").value,vendorbands:$("vendorbands").value,cellkind:$("cellkind").value,
-    freq:$("freq").value,pci:$("pci").value,scs:$("scs").value,nrband:$("nrband").value,
-    at:$("at").value,flashconfirm:$("flashconfirm").value,stablepower:$("stablepower").checked};
-  try { const r=await api("/api/action",data); $("result").textContent=typeof r.result==="string"?(r.result||"Done."):JSON.stringify(r.result,null,2); }
-  catch(e) { $("result").textContent=e.message; }
-  finally { $("pin").value=""; $("puk").value=""; $("flashconfirm").value=""; busy=false; document.querySelectorAll("button").forEach(b=>b.disabled=false); refresh(); }
+let page='',items=[],generation=0;
+const family={lte:'LTE',sa:'5G SA',nsa:'5G NSA'};
+const value=id=>$(id).value;
+function renderInbox(){
+  const q=value('filter').toLowerCase();
+  $('rows').replaceChildren();
+  for(const [id,s] of items){
+    const number=s['sms.content.number']||'',text=s['sms.content.text']||'';
+    const date=s['sms.properties.timestamp']||s['sms.content.timestamp']||'—';
+    if(![number,text,date].join(' ').toLowerCase().includes(q))continue;
+    const row=$('rows').insertRow();
+    for(const v of [number||'Unknown',date,text])row.insertCell().textContent=v;
+    const actions=row.insertCell();
+    if(/^\+?\d{3,15}$/.test(number)){
+      const reply=document.createElement('button'); reply.textContent='Reply';
+      reply.onclick=()=>{if(value('message')&&!confirm('Discard the current draft?'))return;
+        $('number').value=number;$('message').value='';counter();location.hash='send'};
+      actions.append(reply);
+    }
+    const del=document.createElement('button');del.className='danger';del.textContent='Delete';
+    del.onclick=()=>perform('delete-sms',String(id));actions.append(del);
+  }
+  $('count').textContent=$('rows').rows.length+' of '+items.length+' received messages';
 }
-document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",()=>perform(b.dataset.action)));
-$("refresh").addEventListener("click",refresh);
-refresh();setInterval(refresh,10000);
+function payload(action,id){
+  const fields={
+    connect:['apn','ip'],mode:['mode'],bands:['bands'],register:['operator'],pin:['pin'],puk:['pin','puk'],
+    'send-sms':['number','message'],'vendor-bands':['vendorbands'],at:['at'],
+    'cell-lock':['cellkind','freq','pci','scs','nrband'],'cell-unlock':['cellkind'],'flash-start':['flashconfirm']
+  };
+  const data={action};
+  for(const name of fields[action]||[])data[name]=value(name);
+  if(action==='connect')data.roaming=$('roaming').checked;
+  if(action==='delete-sms')data.id=id;
+  if(action==='vendor-bands')data.bandkind=page;
+  if(['at','cells','vendor-bands','cell-lock','cell-unlock','flash-start'].includes(action))data.maintenance=$('maintenance').checked;
+  if(action==='flash-start')data.stablepower=$('stablepower').checked;
+  return data;
+}
+async function perform(action,id){
+  if(busy)return;
+  const data=payload(action,id), start=generation;
+  if(action==='send-sms'&&(!/^\+?\d{3,15}$/.test(data.number)||!data.message.trim())){
+    $('result').textContent='Enter a valid recipient and message.';return;
+  }
+  const warning=action==='send-sms'?'Send SMS to '+data.number+'? Operator charges may apply.':
+    action==='delete-sms'?'Permanently delete SMS '+id+' from the modem?':confirmations[action];
+  if(warning&&!confirm(warning))return;
+  busy=true;
+  document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  $('result').textContent='Working…';
+  let reload=false;
+  try{
+    const {result}=await api('/api/action',data);
+    if(action==='sms'){
+      if(page==='inbox'&&generation===start){
+        items=result.filter(([,s])=>s['sms.properties.state']==='received'||s['sms.properties.pdu-type']==='deliver').reverse();
+        renderInbox();
+      }
+      $('result').textContent='Inbox refreshed.';
+    }else{
+      if(action==='delete-sms'){items=items.filter(([n])=>String(n)!==id);renderInbox();reload=true}
+      if(action==='send-sms'&&value('message')===data.message){$('message').value='';counter()}
+      $('result').textContent=typeof result==='string'?(result||'Done.'):JSON.stringify(result,null,2);
+    }
+  }catch(e){$('result').textContent=e.message}
+  finally{
+    for(const id of ['pin','puk','flashconfirm'])$(id).value='';
+    $('maintenance').checked=false;$('stablepower').checked=false;
+    busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);
+    if(page==='inbox'&&(reload||generation!==start))perform('sms');else refresh();
+  }
+}
+function counter(){$('length').textContent=Array.from(value('message')).length+' / 500 characters'}
+function route(){
+  generation++;
+  const candidate=location.hash.slice(1);
+  page=['status','radio','sim','lte','sa','nsa','inbox','send','tools','maintenance','firmware'].includes(candidate)?candidate:'status';
+  const group=['radio','sim'].includes(page)?'status':['inbox','send'].includes(page)?'sms':
+    ['firmware','maintenance'].includes(page)?'tools':family[page]?'bands':page;
+  document.querySelectorAll('[id^="page-"]').forEach(el=>el.hidden=el.id!=='page-'+(group==='bands'?'bands':page));
+  document.querySelectorAll('[id^="nav-"]').forEach(el=>el.classList.toggle('selected',el.id==='nav-'+group));
+  document.querySelectorAll('.tabs a').forEach(el=>el.classList.toggle('on',el.hash==='#'+page));
+  $('guard').hidden=!(group==='bands'||page==='tools'||page==='firmware');
+  $('maintenance').checked=false;$('stablepower').checked=false;$('vendorbands').value='';
+  $('family').textContent='Quectel RM520N-GL · '+(family[page]||'');
+  bandLabel();items=[];$('rows').replaceChildren();$('filter').value='';$('count').textContent='';
+  if(!busy)$('result').textContent='Ready.';
+  if(page==='inbox')perform('sms');
+}
+function bandLabel(){document.querySelector('[data-action="vendor-bands"]').textContent=value('vendorbands').trim()?'Apply bands':'Read bands'}
+$('vendorbands').oninput=bandLabel;
+$('message').oninput=counter;
+$('filter').oninput=renderInbox;
+document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>perform(b.dataset.action));
+$('refresh').onclick=refresh;
+window.onhashchange=route;
+route();refresh();setInterval(()=>{if(!document.hidden)refresh()},10000);

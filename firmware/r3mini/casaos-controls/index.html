@@ -1,29 +1,261 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>R3 Mini · Controls</title>
-<style>
-*{box-sizing:border-box}body{margin:0;color:#192725;background:#f2f5f4;font:15px Arial,sans-serif}main,header{width:min(1060px,92%);margin:auto}header,.row,nav,.brand,.switch{display:flex;align-items:center;justify-content:space-between;gap:12px}header{height:82px;border-bottom:1px solid #d6dfdb}.brand{font-size:19px;font-weight:bold;letter-spacing:-.7px}.logo{background:#163d34;color:#bafa96;font:bold 17px monospace;padding:10px;border-radius:12px}nav{gap:4px;background:#e1e9e6;border-radius:12px;padding:4px}button,select,input{font:inherit;border:0;border-radius:9px;padding:13px 18px;font-weight:600;background:#e8efeb;color:inherit;cursor:pointer}button:disabled{opacity:.5;cursor:default}nav button{background:none;font-size:14px;padding:10px 17px;color:#52655e}nav .on{background:white;box-shadow:0 2px 6px #1222;color:#182f25}.tag,small,label{font:12px monospace;letter-spacing:.5px;color:#597169}.tag{border:1px solid #bed3c9;padding:7px 10px;border-radius:30px}.title{margin:40px 0 24px}h1{font-size:clamp(32px,5vw,46px);margin:7px 0;letter-spacing:-2px}h2{font-size:19px;letter-spacing:-.5px;margin:0 0 20px}p{color:#60716c;line-height:1.55;margin:9px 0}.grid{display:grid;grid-template-columns:1.16fr 1fr;gap:18px}article{padding:27px;border:1px solid #dfe7e3;border-radius:21px;background:white;min-width:0}.hero{background:#103c34;color:white;position:relative;overflow:hidden;border:none;display:flex;flex-direction:column;justify-content:space-between;min-height:320px}.hero small,.hero p{color:#bad6c9}.hero strong{display:block;font-size:clamp(34px,5vw,62px);letter-spacing:-2px;margin:10px 0}.hero .row{z-index:1}.dial{width:53%;margin-right:-5%;flex-shrink:0}.lime{color:#bafb95}.primary{background:#173f35;color:#fff}.switch{margin:22px 0 14px;flex-wrap:wrap}.switch button{flex:1;white-space:nowrap}.line{padding:13px 0;border-top:1px solid #e8edea;display:flex;justify-content:space-between;gap:10px;overflow-wrap:anywhere}.line span{color:#61746e}.line b{text-align:right}footer{margin:24px 0;color:#62726d;font-size:13px}.under{margin-top:18px}.metric{font-size:31px;letter-spacing:-1px;margin:10px 0}.chart{width:100%;height:98px;margin-top:12px}.warn{color:#9e4517}dialog{border:none;border-radius:20px;padding:32px;max-width:94%}dialog::backdrop{background:#13292188}input{width:100%;margin:12px 0}a{color:#146554}#msg{max-width:550px}svg{display:block}button:hover{filter:brightness(.94)}
-@media(max-width:740px){.grid{grid-template-columns:1fr}header{flex-wrap:wrap;height:auto;padding:16px 0}nav{order:3;width:100%}nav button{flex:1}.title{margin:22px 0 16px}.hero{min-height:260px}article{padding:21px}.hero strong{font-size:37px}.switch button{padding:12px}.title.row{align-items:flex-start;flex-direction:column}.tag{font-size:11px}}
-</style>
-<header><div class="brand"><span class="logo">R3</span> Mini Console</div><nav id="nav"><button onclick="show('fan')">Fan control</button><button onclick="show('router')">Router</button></nav><span class="tag" id="badge"></span></header>
-<main><div class="title row"><div><small>BANANA PI R3 MINI &nbsp; / &nbsp; ARMBIAN</small><h1 id="heading"></h1></div><div id="msg" role="status"></div></div><div id="view" class="grid"></div><footer id="foot"></footer></main>
-<dialog id="login"><form id="form"><h2>Unlock controls</h2><p>Enter the local access key printed by the installer.</p><input type="password" id="pass" required autocomplete="current-password"><button class="primary">Unlock</button></form></dialog>
+<style>/* Adapted LuCI openwrt-2020 scaffolding, copyright 2020 Jo-Philipp Wich, Apache-2.0. See Apache-2.0.txt. Font, logo, forms and responsive layout changed. */
+:root {
+	--main-bright-color: #00B5E2;
+	--main-dark-color: #002B49;
+	--secondary-bright-color: #FFFFFF;
+	--secondary-dark-color: #212322;
+	--danger-color: #CC1111;
+	--warning-color: #CC8800;
+	--success-color: #5CB85C;
+	--regular-font: "Arial";
+	--base-font-size: 16px;
+}
+
+
+
+:root[lang="bg"], :root[lang="ru"], :root[lang="uk"], :root[lang="el"], :root[lang="he"] {
+	--regular-font: "Helvetica";
+}
+
+/*
+ * resets and base style
+ */
+
+* {
+	margin: 0;
+	padding: 0;
+	box-sizing: border-box;
+	text-decoration: none;
+	list-style: none;
+	color: inherit;
+	font-family: var(--regular-font), sans-serif;
+	border: none;
+	font-size: 100%;
+	background: none;
+	outline: none;
+	-webkit-appearance: none;
+}
+
+html {
+	height: 100%;
+	width: 100%;
+	max-width: 1366px;
+	margin: 0 auto;
+	background: #fff linear-gradient(90deg, rgba(0, 0, 0, .8), rgba(0, 0, 0 ,.5), rgba(0, 0, 0, .8));
+}
+
+body {
+	background: var(--secondary-bright-color);
+	color: var(--secondary-dark-color);
+	font-size: var(--base-font-size);
+	cursor: default;
+	display: inline-flex;
+	flex-direction: column;
+	min-height: 100%;
+	min-width: 100%;
+}
+
+abbr[title], acronym[title] {
+	text-decoration: dotted underline;
+}
+
+/*
+ * scaffholding
+ */
+
+#menubar {
+	background-color: var(--main-bright-color);
+	
+	background-position: 10px center;
+	background-size: 50px 50px;
+	background-repeat: no-repeat;
+	padding: 0 1em 0 70px;
+	min-height: 70px;
+	display: flex;
+	align-items: center;
+	color: var(--secondary-bright-color);
+	flex: 0;
+	width: 100%;
+	box-shadow: inset 0 0 1px var(--main-dark-color);
+}
+
+#menubar > * {
+	flex: 1 1 auto;
+}
+
+#menubar .hostname {
+	font-weight: bold;
+	font-size: 2em;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+#menubar .distversion {
+	flex: 3;
+}
+
+#indicators {
+	flex: 1 1 25%;
+	text-align: right;
+}
+
+#indicators > * {
+	background: var(--secondary-bright-color);
+	color: var(--main-bright-color);
+	display: inline-block;
+	font-size: .85em;
+	line-height: 1.5em;
+	padding: 0 .5em;
+	margin: .125em;
+	border-radius: 1em;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+#indicators > [data-style="inactive"] {
+	background: var(--main-bright-color);
+	color: var(--secondary-bright-color);
+	border: 2px solid var(--secondary-bright-color);
+	line-height: calc(1.5em - 4px);
+	padding: 0 calc(.5em - 2px);
+}
+
+#menubar h2,
+.skiplink {
+	display: none;
+}
+
+#modemenu {
+	background: var(--main-bright-color);
+	padding: .5rem 1rem;
+	display: flex;
+	align-items: center;
+	color: var(--secondary-bright-color);
+	box-shadow: inset 0 0 1px var(--main-dark-color);
+	font-size: 1rem;
+	flex-wrap: wrap;
+}
+
+#modemenu > * {
+	margin: .125rem;
+}
+
+#modemenu > .active {
+	font-weight: bold;
+	border-bottom: 2px solid var(--secondary-bright-color);
+}
+
+#maincontainer {
+	flex-direction: row;
+	display: inline-flex;
+	flex: 1 0 auto;
+}
+
+#mainmenu {
+/*	flex: 1 1 100px;*/
+	max-width: max-content;
+	background: var(--main-dark-color);
+	color: var(--main-bright-color);
+	padding: 1em;
+}
+
+#mainmenu:empty {
+	max-width: 0;
+	padding: 1em 0;
+	transition: all .2s ease-in-out;
+}
+
+#mainmenu > div {
+	position: sticky;
+	top: 1em;
+}
+
+#mainmenu ul {
+	padding: 0;
+	margin: 0 0 0 .5em;
+	line-height: 1.5em;
+}
+
+#mainmenu ul > li {
+	list-style: none;
+}
+
+#mainmenu li > ul {
+	max-height: 0;
+	overflow: hidden;
+	transition: max-height .1s ease-in-out;
+}
+
+#mainmenu li.selected > a {
+	color: var(--secondary-bright-color);
+}
+
+#mainmenu ul:not(.active) > li.selected > ul,
+#mainmenu li.active > ul {
+	max-height: 3000px;
+	transition: max-height 1s ease-in-out;
+	margin: 0 0 .5em .5em;
+}
+
+#mainmenu .l1 > li > a {
+	font-weight: bold;
+	font-size: 1.05em;
+}
+
+#maincontent {
+	flex: 10;
+	padding: 1em 1em 0 1em;
+}
+
+body > .luci {
+	flex: 0;
+	font-size: .7em;
+	padding: .25em;
+	text-align: right;
+	background: var(--main-bright-color);
+	color: var(--secondary-bright-color);
+	margin: 0;
+}
+#menubar{padding:0 22px;gap:18px}#menubar .mark{flex:none;font-weight:bold;border:2px solid white;padding:7px;border-radius:8px;font-size:20px}
+body{display:flex;width:100%}#mainmenu{min-width:226px}#mainmenu a{display:block;padding:5px 0}#mainmenu a:hover{text-decoration:underline;color:white}#mainmenu .selected>a{font-weight:bold}
+#maincontent{min-width:0;padding:24px 30px}h1{color:#002b49;font-size:26px;margin:0 0 18px;font-weight:400}
+h2{font-size:18px;color:#002b49;border-bottom:2px solid #00b5e2;padding:8px 0;margin:6px 0 12px}
+p,small,label{line-height:1.55}p{margin:10px 0;color:#465965}section,article{margin-bottom:20px}a{color:inherit;cursor:pointer}main a{color:#006984}
+button,.btn{cursor:pointer;background:#e4edf1;color:#002b49;border-radius:3px;padding:9px 16px;margin:4px 6px 4px 0;font-weight:bold;font-size:14px}
+button.primary,.btn{background:#007c99;color:white}button:hover,.btn:hover{filter:brightness(.92)}button:disabled{opacity:.55;cursor:wait}button.danger{background:#af2828;color:white}
+input,select,textarea{appearance:auto;-webkit-appearance:auto;background:#fff;border:1px solid #aebcc6;padding:8px;border-radius:3px;width:min(100%,440px);margin:4px 0;display:block}
+input[type=checkbox]{width:auto;display:inline;margin-right:5px}label{display:block;margin:10px 0}button:focus-visible,a:focus-visible,input:focus,select:focus,textarea:focus{outline:2px solid #008cad;outline-offset:2px}
+.tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid #b9c9cf;margin-bottom:18px}.tabs a{padding:10px 14px;background:#edf3f5;border-right:2px solid white}.tabs .on{background:#002b49;color:white}
+.line,.metrics article{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;gap:10px;overflow-wrap:anywhere;margin:0}.line:nth-child(even),.metrics article:nth-child(odd),tbody tr:nth-child(odd){background:#eff5f7}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #d4e0e6}.metrics article{display:grid}.metrics strong{color:#002b49;font-size:21px}
+pre{background:#f1f5f7;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:330px;overflow:auto;font:14px/1.5 monospace}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:10px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:380px}th{background:#002b49;color:white}.scroll{overflow:auto}
+[hidden]{display:none!important}.warn{color:#a12718}.switch,.buttons{margin:10px 0}.chart{width:100%;height:130px}dialog{margin:auto;padding:24px;background:white;width:min(430px,94%);border-top:5px solid #00b5e2}dialog::backdrop{background:#002b4977}
+@media(max-width:780px){#maincontainer{display:block}#mainmenu{max-width:none;padding:8px}#mainmenu ul,#mainmenu li>ul,#mainmenu li.active>ul{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0}#mainmenu .group{display:none}#maincontent{padding:16px}#menubar .distversion{display:none}#menubar .hostname{font-size:20px}#menubar{gap:9px;padding:0 10px}.metrics{display:block}.metrics article{display:flex}.metrics strong{font-size:16px}td{min-width:110px}.tabs a{padding:9px}}
+</style><body><div id="menubar"><span class="mark">R3</span><span class="hostname">BPI-R3 Mini</span><span class="distversion">Armbian · CasaOS</span><div id="indicators"><span id="badge">Local</span></div></div>
+<div id="maincontainer"><nav id="mainmenu"><div><ul class="l1">
+<li class="active"><a class="group" href="http://127.0.0.1:8892/">Network</a><ul><li id="nav-router"><a href="http://127.0.0.1:8892/">Router overview</a></li></ul></li>
+<li class="active"><a class="group" href="http://127.0.0.1:8787/">Modem</a><ul>
+<li id="nav-status"><a href="http://127.0.0.1:8787/#status">Modem status</a></li>
+<li id="nav-bands"><a href="http://127.0.0.1:8787/#lte">Preferred LTE/5G Bands</a></li>
+<li id="nav-sms"><a href="http://127.0.0.1:8787/#inbox">SMS Messages</a></li>
+<li id="nav-tools"><a href="http://127.0.0.1:8787/#tools">Modem tools</a></li></ul></li>
+<li class="active"><a class="group" href="http://127.0.0.1:8891/">System</a><ul><li id="nav-fan"><a href="http://127.0.0.1:8891/">Fan control</a></li></ul></li>
+</ul></div></nav><main id="maincontent">
+<h1 id="heading"></h1><p role="status" id="msg"></p><div id="view"></div></main></div><footer class="luci" id="foot"></footer><dialog id="login"><form id="form"><h2>Unlock controls</h2><p>Enter the local access key printed by the installer.</p><input type="password" id="pass" required autocomplete="current-password"><button class="primary">Unlock</button></form></dialog>
 <script>
-const app='demo',demo=app==='demo', $=id=>document.getElementById(id)
-let mode,key='',busy=false,until=0,lan='',historyCPU=[],previous=null
+const app='demo', $=id=>document.getElementById(id)
+let mode,key='',busy=false,historyCPU=[]
 const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const line=(a,b)=>'<div class="line"><span>'+esc(a)+'</span><b>'+esc(b||'—')+'</b></div>'
 const btn=(a,t,c='')=>'<button class="'+c+'" onclick="request(\''+a+'\')">'+t+'</button>'
 const temp=t=>t==null?'—':Number(t).toFixed(1)+'°'
-function dial(router,signal){
- let marks='',blades=''
- for(let i=0;i<60;i++)marks+='<path d="M110 8v'+(i%5?6:11)+'" stroke="'+(i<(router?Number(signal)*0.6:42)?'#bafb95':'#548078')+'" stroke-width="2" transform="rotate('+i*6+' 110 110)"/>'
- for(let i=0;i<7;i++)blades+='<path d="M110 95 Q68 52 105 36 Q149 23 130 52 Q113 74 119 95Z" fill="#bafb95" transform="rotate('+i*360/7+' 110 110)"/>'
- return '<svg class="dial" viewBox="0 0 220 220" aria-hidden="true">'+marks+(router?''+[23,46,66,87,104].map((h,i)=>'<rect x="'+(50+i*26)+'" y="'+(164-h)+'" width="16" height="'+h+'" rx="7" fill="'+(Number(signal)>i*20?'#bafb95':'#53786f')+'"/>').join(''):blades+'<circle cx="110" cy="110" r="13" fill="#bafb95"/>')+'</svg>'
-}
 function fan(d){
  let active=d.left>0
  if(d.CPU!=null){historyCPU.push(d.CPU);historyCPU=historyCPU.slice(-60)}
  let pts=historyCPU.map((t,i)=>[400-(historyCPU.length-1-i)*6.7,100-Math.min(100,t)]).join(' ')
- return '<article class="hero"><div class="row"><small>CPU TEMPERATURE</small><span class="lime">'+(active?'Boost':'Kernel policy')+'</span></div><div class="row"><div><strong>'+temp(d.CPU)+'</strong><small>CELSIUS</small></div>'+dial(false)+'</div><div class="row"><span>Cooling state</span><b>'+esc(d.state)+' / 2</b></div></article>'+
+ return '<article><h2>Temperature and fan status</h2>'+line('CPU temperature',temp(d.CPU))+line('Cooling state',d.state==null?'—':d.state+' / 2')+'</article>'+
  '<article><h2>Fan control</h2>'+line('Mode',active?'Timed boost':'Automatic')+line('Time left',active?Math.ceil(d.left/60)+' min':'—')+'<div class="switch">'+(d.ready?btn('auto','Auto')+btn('boost','5 min','primary')+btn('long','15 min','primary'):'Monitoring only')+'</div><p>Boost requests the highest cooling state. Auto ends the timer and leaves thermal protection active.</p></article>'+
  '<article><div class="row"><h2>CPU history</h2><small>°C · 60 SAMPLES</small></div><svg class="chart" viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 10H400M0 50H400M0 90H400" stroke="#d7e6df" stroke-dasharray="4 4"/><polyline points="'+pts+'" fill="none" stroke="#168464" stroke-width="3"/></svg><small>0–100 °C &nbsp; · &nbsp; NEWEST AT RIGHT</small></article>'+
  '<article><h2>Hardware</h2>'+line('Processor','MediaTek MT7986A')+line('NVMe temperature',temp(d.SSD))+line('Fan driver',d.ready?'pwm-fan':'Unverified')+'</article>'
@@ -31,20 +263,13 @@ function fan(d){
 function router(d){
  let details=(d.routes||[]).map((v,i)=>line('Route '+(i+1),v)).join(''),clients=(d.clients||[]).map((v,i)=>line('Peer '+(i+1),v)).join('')
  let fmt=n=>n? (Number(n)/1073741824).toFixed(2)+' GiB':'—'
- return '<article class="hero"><div class="row"><small>QUECTEL RM520N-GL</small><span class="lime">'+esc(d.state)+'</span></div><div class="row"><div><strong>'+(Number.isFinite(parseFloat(d.signal))?parseInt(d.signal)+'%':'—')+'</strong><small>SIGNAL QUALITY</small></div>'+dial(true,d.signal)+'</div><div>'+esc(d.carrier)+'</div></article>'+
- '<article><h2>Cellular uplink</h2>'+line('Access point',d.apn)+line('USB network driver',d.driver)+line('Default interface',d.wan)+'<div class="switch">'+btn('connect','Activate cellular','primary')+'</div>'+(demo?'':'<a href="http://127.0.0.1:8787/">Open modem dashboard ↗</a>')+'</article>'+
+ return '<article><h2>Quectel RM520N-GL</h2>'+line('Connection',d.state)+line('Network',d.carrier)+line('Signal quality',Number.isFinite(parseFloat(d.signal))?parseInt(d.signal)+'%':'—')+'</article>'+
+ '<article><h2>Cellular uplink</h2>'+line('Access point',d.apn)+line('USB network driver',d.driver)+line('Default interface',d.wan)+'<div class="switch">'+btn('connect','Activate cellular','primary')+'</div>'+('<a href="http://127.0.0.1:8787/">Open modem dashboard ↗</a>')+'</article>'+
  '<article><h2>WAN traffic</h2>'+line('Received',fmt(d.rx))+line('Sent',fmt(d.tx))+'<p>Interface totals since the last counter reset.</p>'+details+'</article>'+
  '<article><h2>LAN sharing</h2>'+line('Shared interface',d.lan)+(d.lan?'<div class="switch">'+btn('stop','Stop sharing')+'</div>':d.ports?.length?'<div class="switch"><select id="port">'+d.ports.map(n=>'<option>'+esc(n)+'</option>').join('')+'</select>'+btn('share','Share internet','primary')+'</div>':'<p>No spare disconnected Ethernet port.</p>')+'<p>DHCP and NAT use the current default route. Connect only trusted devices.</p></article><article><h2>LAN neighbors</h2>'+(clients||'<p>No cached IPv4 peers.</p>')+'</article>'
 }
-function sample(a){
- if(a==='boost'||a==='long')until=Date.now()+(a==='boost'?300:900)*1000
- if(a==='auto')until=0
- if(a==='share')lan='eth1'
- if(a==='stop')lan=''
- return {CPU:until>Date.now()?43.2:48.6,SSD:39,state:until>Date.now()?2:0,ready:true,left:Math.max(0,(until-Date.now())/1000),signal:78,carrier:'Bouygues Telecom',driver:'qmi_wwan',apn:'ebouygtel.com',stateText:'connected',wan:'wwan0',rx:24939918291,tx:4820943042,ports:['eth1'],lan,routes:['wwan0 · direct'],clients:lan?['10.42.0.14 · eth1']:[]}
-}
 async function request(action='status'){
- if(busy||(!demo&&!key))return
+ if(busy||!key)return
  const port=$('port')?.value
  if(action==='share'&&!confirm('Start DHCP and NAT on '+port+'? Use a dedicated port on an isolated LAN. Board services may become reachable.'))return
  if(action==='stop'&&!confirm('Disconnect LAN clients and remove the sharing profile?'))return
@@ -52,15 +277,12 @@ async function request(action='status'){
  busy=true
  try{
  let d
- if(demo){d=sample(action);if(mode==='router')d.state=d.stateText}
- else{
  $('msg').textContent=action==='status'?'Reading board…':'Applying…'
  let res=await fetch('/api',{method:'POST',headers:{Authorization:'Bearer '+key},body:JSON.stringify({action,port})})
  if(res.status===403){key='';$('login').showModal();throw Error('Access key rejected')}
  d=await res.json()
- }
  if(d.error&&!('ready' in d))throw Error(d.error)
- $('msg').textContent=d.error||(demo?(action==='status'?'Sample data · No hardware connected':'Simulated · '+action):'Updated '+new Date().toLocaleTimeString())
+ $('msg').textContent=d.error||'Updated '+new Date().toLocaleTimeString()
  $('msg').className=d.error?'warn':''
  $('view').innerHTML=mode==='fan'?fan(d):router(d)
  if($('port')&&d.ports.includes(port))$('port').value=port
@@ -69,16 +291,14 @@ async function request(action='status'){
 }
 function show(m){
  mode=m
- $('badge').textContent=demo?'Interactive demo':'Local board'
- $('nav').style.display=demo?'flex':'none'
- Array.from($('nav').children).forEach((b,i)=>b.className=i===Number(m==='router')?'on':'')
- $('heading').textContent=m==='fan'?'Thermal overview':'Router overview'
- $('foot').textContent=demo?'CasaOS preview · Changes stay in this tab.':'CasaOS · Local session · Refresh to lock'
- request()
+ $('badge').textContent='Local board'
+ $('nav-'+m).className='selected'
+ $('heading').textContent=m==='fan'?'Fan control':'Router overview'
+ $('foot').textContent='CasaOS · Local session · Refresh to lock'
 }
 $('form').onsubmit=e=>{e.preventDefault();key=$('pass').value;$('pass').value='';$('login').close();request()}
-if(demo)historyCPU=Array.from({length:59},(_,i)=>47+4*Math.sin(i/5)+2*Math.cos(i*1.5))
-else{$('login').oncancel=e=>e.preventDefault();$('login').showModal()}
-show(demo?'fan':app)
+$('login').oncancel=e=>e.preventDefault()
+if(app==='fan'||app==='router'){show(app);$('login').showModal()}
+else $('msg').textContent='Open this page through the installed CasaOS app.'
 setInterval(()=>{if(!document.hidden&&document.activeElement?.tagName!=='SELECT')request()},5000)
 </script></html>

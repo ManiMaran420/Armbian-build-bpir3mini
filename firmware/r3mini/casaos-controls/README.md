@@ -1,12 +1,17 @@
 # R3 Mini controls for CasaOS
 
-Two ARM64 apps for the BPI-R3 Mini running Armbian. Private interactive demo at https://r3-mini-controls.robedwallaby9.chatgpt.site uses simulated data only. This is a hardware-untested first release.
+Two ARM64 apps for the BPI-R3 Mini running Armbian. This version includes the modem and SMS pages on port 8787. The earlier hosted demo shows the previous design only. This is a hardware-untested first release.
 
 ## Install
 
-Copy this directory to the board. Use a trusted wired connection. Requires Python 3.9+, systemd, Docker, iproute2, NetworkManager, ModemManager and CasaOS. NetworkManager shared mode also needs dnsmasq-base and a working NAT backend. The existing r3mini-all-in-one image supplies the cellular profile. On other installations the app can still display routes, but cellular activation needs that same UUID.
+Copy the full apps directory from the ZIP to the board. In a Git checkout keep firmware/r3mini/rootfs beside casaos-controls. Use a trusted wired connection. Requires Python 3.9+, systemd, Docker, iproute2, NetworkManager, ModemManager and CasaOS. NetworkManager shared mode also needs dnsmasq-base and a working NAT backend. The existing r3mini-all-in-one image supplies the cellular profile. On other installations the app can still display routes, but cellular activation needs that same UUID.
 
-Run from this directory on the board.
+For a stock board without the modem service, install dependencies first.
+
+    sudo apt-get update
+    sudo apt-get install gunicorn python3-flask python3-dbus python3-serial dnsmasq-base
+
+Run from the apps directory on the board. If you already imported the previous CasaOS containers, this refreshes both dashboards and restarts the running R3 containers. You do not need to import them again.
 
     sudo bash install.sh
 
@@ -18,7 +23,20 @@ From Windows PowerShell, replace USER and BOARD_IP with your SSH account and boa
 
     ssh -N -L 8891:127.0.0.1:8891 -L 8892:127.0.0.1:8892 -L 8787:127.0.0.1:8787 USER@BOARD_IP
 
-Open http://127.0.0.1:8891/ and http://127.0.0.1:8892/ in the browser on that PC. Use the direct URLs if CasaOS opens the board address. Port 8787 connects to the optional existing modem dashboard. Each app keeps its key in page memory until refresh. No public admin listener or Docker socket is required. Reserve GID 65532 for these apps, since group members can use the control sockets.
+Open http://127.0.0.1:8891/ and http://127.0.0.1:8892/ in the browser on that PC. Use the direct URLs if CasaOS opens the board address. Use http://127.0.0.1:8787/#inbox for SMS or http://127.0.0.1:8787/#lte for preferred bands. Sign in as admin with the password from sudo cat /var/lib/r3mini-modem/password. The browser may cache HTTP Basic credentials until closed. The sidebar links use all three forwarded ports.
+
+## BananaWRT-style pages
+
+- Adapted the LuCI OpenWrt 2020 header and sidebar from https://github.com/openwrt/luci/tree/openwrt-24.10/themes/luci-theme-openwrt-2020 (Apache-2.0, see Apache-2.0.txt). System fonts replace the theme font. The Armbian controls use custom forms. The fan page is an adaptation. It does not import LuCI fan scripts.
+- Menu references are https://github.com/SuperKali/luci-app-modemband and https://github.com/4IceG/luci-app-sms-tool-js. This is a separate Armbian interface. No BananaWRT image or proprietary packages are installed.
+- SMS Messages lists received texts stored on the modem. Search, reply, send and delete use the authenticated modem service. Verify recipient, message, SIM plan and charges before sending. Deletion is permanent. The existing mmcli key-value parser can truncate multiline SMS. No automated SMS forwarding or USSD is included.
+- Use Ethernet and confirm maintenance mode for vendor band queries or changes. Even reading vendor bands can disconnect data. Blank reads the selection. Only enter bands supported by your modem and network. Firmware flashing requires separate verified firmware, tools and the all-in-one flash service. This package does not install that service.
+- For modem UI only run sudo bash install-modem.sh. With an existing compatible service the installer replaces only the web assets, saving the previous ones in the printed backup directory. To restore, copy those three files back to /opt/r3mini-modem/ and reload the browser. On a fresh install it creates the service and, if missing, a Bouygues profile with autoconnect initially disabled. Disable a newly installed service with sudo systemctl disable --now r3mini-modem. Do not remove a preexisting service.
+- Run node test_ui.js from this directory to exercise simulated UI actions without contacting a modem.
+
+## Access controls
+
+ Each app keeps its key in page memory until refresh. No public admin listener or Docker socket is required. Reserve GID 65532 for these apps, since group members can use the control sockets.
 
 ## First hardware check
 
