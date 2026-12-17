@@ -17,7 +17,7 @@
  function resolve(v){return v==='browser'?(system.matches?'dark':'light'):v}
  function refresh(){
   const fan=document.getElementById('fanTheme'),dash=document.getElementById('casaTheme')
-  const pref=get('r3.fan','casa'),v=choices.includes(pref)?pref:'casa'
+  const pref=get('r3.fan','casa'),v=['light','dark'].includes(pref)?pref:'casa'
   const parent=casa()
   if(dash)dash.value=parent
   if(fan)fan.value=v
@@ -27,7 +27,7 @@
   const sample=document.getElementById('casaSample')
   if(sample)sample.dataset.r3theme=resolve(parent)
   const info=document.getElementById('resolved')
-  if(info)info.textContent=(v==='casa'?'CasaOS · ':v==='browser'?'Browser · ':'')+(active==='dark'?'Dark':'Light')
+  if(info)info.textContent=(v==='casa'?'CasaOS · ':'')+(active==='dark'?'Dark':'Light')
  }
  function bind(){
   const dash=document.getElementById('casaTheme'),fan=document.getElementById('fanTheme')

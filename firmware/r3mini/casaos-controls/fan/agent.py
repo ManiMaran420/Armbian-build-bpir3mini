@@ -1,5 +1,7 @@
 """Local R3 Mini fan and temperature service."""
 from collections import deque
+from contextlib import closing
+import sqlite3
 import json, os, re, socketserver, struct, subprocess, time
 from pathlib import Path as P
 
@@ -71,7 +73,7 @@ samples=deque(maxlen=5761)
 threshold=None
 limit_file=P('/var/lib/r3-fan/threshold')
 POINTS=[[35,255],[45,192],[55,128],[65,64],[75,0]]
-policy=dict(enabled=False,points=POINTS,record=True)
+policy=dict(enabled=False,points=POINTS,record=True,days=365)
 last_write=None
 stage=0
 disk_error=''
@@ -79,7 +81,8 @@ baseline=None
 written=None
 
 def validate(cfg):
-    if (type(cfg)!=dict or set(cfg)!={'enabled','points','record'} or
+    if (type(cfg)!=dict or set(cfg)-{'days'}!={'enabled','points','record'} or
+        type(cfg.get('days',365))!=int or cfg.get('days',365) not in (1,365) or
         any(type(cfg[k])!=bool for k in ('enabled','record')) or
         type(cfg['points'])!=list or len(cfg['points'])!=5):
         raise ValueError('Five points required')
@@ -132,6 +135,66 @@ def direct_pwm(node,sensors,left):
 def logs():
     return sorted(limit_file.parent.glob('thermal-[0-9]*.jsonl'))
 
+YEAR=365*86400
+def annual():
+    return policy['record'] and policy.get('days',365)==365
+
+def archive_path():
+    return limit_file.with_name('hourly.sqlite3')
+
+def summarize(path,hour):
+    columns=[[] for _ in range(4)]
+    for line in path.read_text().splitlines():
+        try:
+            row=json.loads(line)
+        except ValueError:
+            continue
+        if not (isinstance(row,list) and len(row) in (5,6) and
+                type(row[0])==int and row[0]//3600==hour):
+            continue
+        for i,value in enumerate(row[1:5]):
+            if i==3 and len(row)==5:
+                continue
+            if type(value) in (int,float) and 0<=value<=(255 if i==3 else 160):
+                columns[i].append(value)
+    stats=[]
+    for values in columns:
+        stats.extend([max(values),round(sum(values)/len(values),3),min(values)] if values else [None]*3)
+    return stats
+
+def rotate(now):
+    hour=now//3600
+    expired=[(int(f.stem[8:]),f) for f in logs() if f.stem[8:].isdigit() and int(f.stem[8:])<=hour-25]
+    if annual():
+        with closing(sqlite3.connect(archive_path(),timeout=0.25)) as db,db:
+            db.execute('CREATE TABLE IF NOT EXISTS hours (utc INTEGER PRIMARY KEY, stats TEXT NOT NULL)')
+            db.execute('DELETE FROM hours WHERE utc < ?', (now-YEAR,))
+            for h,path in expired:
+                if h*3600>=now-YEAR:
+                    db.execute('INSERT OR REPLACE INTO hours VALUES (?,?)',(h*3600,json.dumps(summarize(path,h))))
+    else:
+        archive_path().unlink(missing_ok=True)
+    # Only remove the raw files after the database commit succeeds.
+    for _,path in expired:
+        path.unlink(missing_ok=True)
+
+def archive_rows(now):
+    if not annual():
+        return []
+    rows={}
+    if archive_path().exists():
+        with closing(sqlite3.connect(archive_path(),timeout=.25)) as db:
+            for stamp,encoded in db.execute('SELECT utc,stats FROM hours WHERE utc BETWEEN ? AND ?', (now-YEAR,now)):
+                rows[stamp]=json.loads(encoded)
+    for path in logs():
+        if not path.stem[8:].isdigit():
+            continue
+        hour=int(path.stem[8:])
+        if now-YEAR<=hour*3600<=now:
+            rows[hour*3600]=summarize(path,hour)
+    return [[t,*rows[t]] for t in sorted(rows)[-8760:]]
+
+
 def restore():
     global policy,threshold,disk_error
     try:
@@ -148,6 +211,10 @@ def restore():
             policy=cfg
         if policy['record']:
             now=time.time()
+            try:
+                rotate(int(now))
+            except (OSError,ValueError,sqlite3.Error):
+                disk_error='Could not rotate archive. Existing readings retained.'
             for f in logs()[-25:]:
                 for line in read(f).splitlines():
                     try:
@@ -169,14 +236,13 @@ def log_sample(row):
     try:
         hour=row[0]//3600
         path=limit_file.with_name(f'thermal-{hour}.jsonl')
-        if not path.exists():
-            for f in logs():
-                if int(f.stem.split('-')[1])<=hour-25:
-                    f.unlink()
+        rollover=not path.exists() or bool(disk_error)
         with path.open('a') as f:
             print(json.dumps([*row,"pwm"]),file=f)
+        if rollover:
+            rotate(row[0])
         disk_error=''
-    except (ValueError,OSError):
+    except (ValueError,OSError,sqlite3.Error):
         disk_error='History write failed. Check free space and permissions.'
 
 def fan_status(action,setting=None):
@@ -199,6 +265,8 @@ def fan_status(action,setting=None):
             threshold=None if legacy=='off' else int(legacy)
         else:
             policy,threshold,stage=setting,None,0
+        if not annual():
+            archive_path().unlink(missing_ok=True)
         if not policy['record']:
             for f in logs():
                 f.unlink()
@@ -271,6 +339,9 @@ class Handler(socketserver.StreamRequestHandler):
             self.request.settimeout(3)
             req=json.loads(self.rfile.readline(512))
             a=req['action']
+            if a=='archive':
+                self.wfile.write(json.dumps({'hours':archive_rows(int(time.time()))}).encode()+b'\n')
+                return
             if a not in ('status','auto','boost','long','curve'):
                 raise ValueError('Unknown fan action')
             result=fan_status(a,req.get('uid'))

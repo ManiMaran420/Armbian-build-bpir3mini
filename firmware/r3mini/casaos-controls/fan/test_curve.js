@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict')
 const html=fs.readFileSync('index.html','utf8')
 const script=html.split('<script>')[1].split('</script>')[0]
-const nodes={saved:{},ptTemp:{},ptPwm:{},enabled:{checked:true},record:{checked:true},
+const nodes={days:{value:365},saved:{},ptTemp:{},ptPwm:{},enabled:{checked:true},record:{checked:true},
  tempOut:{},pwmOut:{},point0:{},point1:{},point2:{},point3:{},point4:{},apply:{},steps:{setPointerCapture(){},hasPointerCapture(){return true},getBoundingClientRect(){return {left:0,top:0,width:360,height:204}}}}
 for(let n=0;n<5;n++)Object.assign(nodes["point"+n],{style:{},setAttribute(){}})
 let csv,policy
