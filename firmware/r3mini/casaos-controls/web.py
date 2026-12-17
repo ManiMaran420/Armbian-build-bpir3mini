@@ -5,20 +5,25 @@ mode=os.environ['APP']
 port=8891 if mode=='fan' else 8892
 key=Path('/control/key').read_text().strip()
 page=Path('/app/index.html').read_text().replace("'demo'",repr(mode),1).encode()
+allowed_hosts={'127.0.0.1:'+str(port),'localhost:'+str(port)}
 class Web(BaseHTTPRequestHandler):
     def reply(self,b,typ='application/json',code=200):
         self.send_response(code)
         self.send_header('Content-Type',typ)
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Frame-Options','DENY')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
         self.send_header('Content-Length',str(len(b)))
         self.end_headers()
         self.wfile.write(b)
     def do_GET(self):
+        if self.headers.get('Host') not in allowed_hosts: return self.reply(b'{}',code=403)
         if self.path!='/': return self.send_error(404)
         self.reply(page,'text/html; charset=utf-8')
     def do_POST(self):
-        if (self.path!='/api' or not secrets.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+key).encode())
+        if (self.headers.get('Host') not in allowed_hosts or self.path!='/api' or not secrets.compare_digest(self.headers.get('Authorization','').encode(),('Bearer '+key).encode())
             or self.headers.get('Origin') not in ('http://127.0.0.1:'+str(port),'http://localhost:'+str(port))):
             return self.reply(b'{}',code=403)
         try:
