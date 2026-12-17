@@ -11,7 +11,8 @@ install -m644 agent.py /opt/r3-controls/
 install -m644 web.py index.html /opt/r3-controls/web/
 install -m644 r3-control@.service /etc/systemd/system/
 systemctl daemon-reload
-for app in fan router; do
+bash fan/install.sh
+for app in router; do
     dir=/var/lib/r3-$app
     install -d -o root -g 65532 -m750 "$dir"
     if [[ ! -s $dir/key ]]; then
@@ -38,7 +39,7 @@ CHECK
     fi
 done
 bash ./install-modem.sh
-for container in r3-fan r3-router; do
+for container in r3-router; do
     if [[ $(docker inspect --format "{{.State.Running}}" "$container" 2>/dev/null || true) = true ]] && [[ $(docker inspect --format '{{range .Mounts}}{{.Source}} {{end}}' "$container") = *"/opt/r3-controls/web "* ]]; then docker restart "$container"; fi
 done
-echo "Host ready. Unless using --compose, import the two docker-compose.yml files separately in CasaOS."
+echo "Host ready. Unless using --compose, import router/docker-compose.yml in CasaOS."

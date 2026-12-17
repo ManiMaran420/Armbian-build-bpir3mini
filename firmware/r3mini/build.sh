@@ -22,6 +22,8 @@ cp -a firmware/r3mini/rootfs/. userpatches/overlay/r3mini-rootfs/
 find userpatches/overlay/r3mini-rootfs -type d -name __pycache__ -prune -exec rm -rf {} +
 cp firmware/r3mini/customize-image.sh userpatches/customize-image.sh
 cp firmware/r3mini/install-casaos.sh userpatches/overlay/r3mini-install-casaos.sh
+mkdir -p userpatches/overlay/r3mini-fan
+cp firmware/r3mini/casaos-controls/fan/{agent.py,setup-key.py,index.html,web.py,theme.js,casa.js,casa.css,install-ui.py,install.sh,r3-control@fan.service,r3-fan-web.service} userpatches/overlay/r3mini-fan/
 chmod +x userpatches/customize-image.sh
 ./compile.sh build BOARD=bananapir3mini BRANCH=current RELEASE=noble \
     BUILD_MINIMAL=no BUILD_DESKTOP=no KERNEL_CONFIGURE=no EXPERT=yes \

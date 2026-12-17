@@ -1,0 +1,242 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>R3 Mini · Fan Control</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f8;color:#142d46;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:880px;margin:auto;padding:28px 18px}header,.row,nav,.actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}header{margin-bottom:20px}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:-1px}h2{font-size:17px}small,p{color:#516c83}p{margin:12px 0;font-size:14px}small{font-size:12px}a,button{display:inline-block;font:inherit;font-weight:600;font-size:14px;text-decoration:none;background:#e6f0fa;color:#125780;padding:9px 14px;border:none;border-radius:10px;cursor:pointer}a:hover,button:hover{filter:brightness(.95)}.primary,button.on,nav a.on{background:#086aaf;color:white}nav{justify-content:flex-start;margin:0 0 16px}nav a{background:#fff}article,dialog{background:white;border:1px solid #dfe9f3;border-radius:22px;padding:20px;margin-top:14px;box-shadow:0 6px 24px #18436c08}dialog{margin:auto;max-width:95vw}dialog::backdrop{background:#112e49ad}input{accent-color:#0573ba;margin:12px 0}input[type=range],input[type=password]{width:100%}input[type=password]{padding:10px}label{display:block}#panel{background:linear-gradient(115deg,#082039,#104165);color:white;padding:22px;border:none}#panel small{color:#bbd9ed}#hero{display:flex;align-items:center;justify-content:space-between;gap:6px}#hero svg{width:clamp(98px,32%,162px)}#percent{font-size:clamp(42px,8vw,64px);letter-spacing:-2px;line-height:1.15;display:block}#rotor{transform-origin:110px 110px;animation:rotate 3s linear infinite}@keyframes rotate{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#rotor{animation:none}}.sensors{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:15px 0}.sensors div{border-radius:13px;background:#ffffff0e;padding:10px 8px;border:1px solid #ffffff19}.sensors b{font-size:clamp(16px,4vw,25px);display:block}.actions{justify-content:flex-start}.actions button{color:white;background:#ffffff19;flex:1;padding:10px 3px}.actions button.on{background:#87eddf;color:#092b46}.actions button:disabled{opacity:.5}#chart{width:100%;display:block}#ranges button{font-size:12px;padding:7px}#msg{color:#a53618;margin:5px 0}#editor{max-width:720px;margin:14px auto}#mode{color:#80ead9;font-weight:650}#mini{display:none}.widget main{max-width:410px;padding:8px}.widget header,.widget nav,.widget .detail{display:none}.widget #mini{display:flex}.widget #panel{margin:0;padding:16px}.widget #hero svg{width:96px}.widget #percent{font-size:39px}.widget .sensors b{font-size:18px}.widget #mini a{color:white;background:#ffffff1a;padding:6px 9px;font-size:12px}.widget #hero{margin-top:8px}.widget #stamp{display:none}#spark{width:100%;height:34px;display:none}.widget #spark{display:block;margin-bottom:8px}[hidden]{display:none!important}@media(max-width:500px){main{padding:14px 10px}article,#panel{padding:15px}h1{font-size:24px}nav a,button{font-size:13px;padding:8px 10px}}
+:root{--surface:#fff;--fg:#142d46;--muted:#516c83;--bg:#edf3f8;--edge:#dfe9f3;--soft:#e6f0fa;--link:#125780}
+:root[data-r3theme=dark]{--surface:#142538;--fg:#e8f4ff;--muted:#aac0d4;--bg:#091420;--edge:#2a4258;--soft:#223c53;--link:#9cd8ff}
+body{background:var(--bg);color:var(--fg)}article,dialog,select,input[type=password]{background:var(--surface);color:var(--fg);border-color:var(--edge)}
+small,p{color:var(--muted)}nav a,a,button{background:var(--soft);color:var(--link)}
+select{font:inherit;font-weight:600;font-size:13px;border:1px solid var(--edge);border-radius:9px;padding:8px 7px}
+.themebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:6px 0 12px}.themebar label{font-weight:600}.widget .themebar{margin:0 6px 6px;justify-content:space-between}.widget #resolved,.widget #casaSample{display:none}
+#casaSample{padding:14px 18px;background:#fff;color:#152e43;border:1px solid #b6ccdc;border-radius:16px;margin-bottom:16px}
+#casaSample[data-r3theme=dark]{background:#132437;color:#ebf6ff;border-color:#34556c}
+#casaSample select{background:inherit;color:inherit;color-scheme:light}
+#casaSample[data-r3theme=dark] select{color-scheme:dark;background:#20384b}
+#casaSample select option{background:Canvas;color:CanvasText}
+[data-r3theme=dark] #chart text,[data-r3theme=dark] #steps text[fill="#46617b"]{fill:#c7d9e7}
+[data-r3theme=dark] #steps{background:#0b1c2f!important}
+[data-r3theme=dark] #steps g{fill:#bfdaef}
+[data-r3theme=dark] #steps g path,[data-r3theme=dark] #chart path[stroke="#d7e3ef"]{stroke:#314a61}
+[data-r3theme=dark] #editor button[id^="point"]:not([aria-pressed=true]){background:#223c53!important;color:#cde7fb!important}
+[data-r3theme=dark] #msg{color:#ffb6a2}
+[data-r3theme=dark] .detail b[style*="057abe"]{color:#74c6ff!important}
+[data-r3theme=dark] .detail b[style*="00836c"]{color:#64dbc2!important}
+[data-r3theme=dark] .detail b[style*="b56609"]{color:#ffbf72!important}
+[data-r3theme=dark] #chart path[stroke="#057abe"]{stroke:#74c6ff}
+[data-r3theme=dark] #chart path[stroke="#00836c"]{stroke:#64dbc2}
+[data-r3theme=dark] #chart path[stroke="#b56609"]{stroke:#ffbf72}
+</style></head>
+<body><main><header><div><small>BPI-R3 MINI</small><h1>Fan Control</h1></div><small id="source"></small></header>
+<nav><a href="#fan" id="statusLink">Overview</a><a href="#config" id="curveLink">Fan curve</a><a href="#widget">Widget ↗</a></nav>
+<div class="themebar"><label for="fanTheme">Fan theme</label><select id="fanTheme"><option value="casa">Follow CasaOS</option><option value="browser">Browser default</option><option value="light">Light</option><option value="dark">Dark</option></select><small id="resolved"></small></div><div role="status" id="msg"></div>
+<div id="dashboard"><article id="panel">
+<div class="row" id="mini"><strong>Fan Control</strong><small id="tag"></small><a href="#fan">Expand ↗</a></div>
+<div id="hero"><div><div id="mode">Waiting for data</div><strong id="percent">—</strong><small id="raw">PWM · —</small><div><small id="peak"></small></div></div>
+<svg viewBox="0 0 220 220" aria-label="Fan speed command"><defs><linearGradient id="blade"><stop stop-color="#0b99da"/><stop offset="1" stop-color="#adf6ff"/></linearGradient></defs><circle cx="110" cy="110" r="101" stroke="#77d4fd" stroke-opacity=".35" fill="none"/><circle cx="110" cy="110" r="94" fill="none" stroke="#56cdf8" stroke-width="6" stroke-dasharray="1 5"/><circle cx="110" cy="110" r="83" fill="#06253c" stroke="#2b7399"/><g id="rotor"></g><circle cx="110" cy="110" r="17" fill="#114c71" stroke="#9befff" stroke-width="3"/><circle cx="110" cy="110" r="6" fill="#79ddff"/></svg>
+</div>
+<div class="sensors"><div><small>CPU</small><b id="cpu" style="color:#89daff">—</b></div><div><small>NVMe</small><b id="ssd" style="color:#76e3cd">—</b></div><div><small>Modem</small><b id="radio" style="color:#ffd291">—</b></div></div>
+<svg id="spark" viewBox="0 0 340 34" preserveAspectRatio="none" aria-label="Last 15 minutes"></svg>
+<div class="actions"><button id="auto">Auto</button><button id="boost">Boost 5m</button><button id="long">Boost 15m</button></div>
+<div class="row" style="margin-top:10px"><small id="recording"></small><small id="stamp"></small><small id="timer"></small></div></article>
+<article class="detail"><div class="row"><h2>Temperature history</h2><div id="ranges"></div></div>
+<svg id="chart" viewBox="0 0 610 177" aria-label="CPU, NVMe and modem temperatures in Celsius"></svg>
+<div class="row"><small><b style="color:#057abe">● CPU</b>　<b style="color:#00836c">● NVMe</b>　<b style="color:#b56609">● Modem</b>　°C</small><button id="csv">Export CSV</button></div></article>
+</div><article id="editor" hidden></article>
+<dialog id="lock"><form id="auth"><h2>Unlock Fan Control</h2><label>Device access key<input type="password" id="pass" required></label><p id="loginError"></p><button class="primary">Unlock</button></form></dialog>
+</main><script>
+(() => {
+ const root=document.documentElement
+ const system=matchMedia('(prefers-color-scheme: dark)')
+ const choices=['browser','light','dark']
+ const get=(k,fallback)=>{try{return localStorage.getItem(k)||fallback}catch{return fallback}}
+ const put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}}
+ function casa(){
+  let c
+  try{c=document.cookie.split('; ').find(x=>x.startsWith('r3_casa_theme='))?.split('=')[1]}catch{}
+  return choices.includes(c)?c:'browser'
+ }
+ function setCasa(v){
+  if(!choices.includes(v))return
+  try{document.cookie='r3_casa_theme='+v+'; Path=/; Max-Age=31536000; SameSite=Lax'}catch{}
+  put('r3.casa',v)
+ }
+ function resolve(v){return v==='browser'?(system.matches?'dark':'light'):v}
+ function refresh(){
+  const fan=document.getElementById('fanTheme'),dash=document.getElementById('casaTheme')
+  const pref=get('r3.fan','casa'),v=choices.includes(pref)?pref:'casa'
+  const parent=casa()
+  if(dash)dash.value=parent
+  if(fan)fan.value=v
+  const active=resolve(fan&&v!=='casa'?v:parent)
+  root.dataset.r3theme=active
+  root.style.colorScheme=active
+  const sample=document.getElementById('casaSample')
+  if(sample)sample.dataset.r3theme=resolve(parent)
+  const info=document.getElementById('resolved')
+  if(info)info.textContent=(v==='casa'?'CasaOS · ':v==='browser'?'Browser · ':'')+(active==='dark'?'Dark':'Light')
+ }
+ function bind(){
+  const dash=document.getElementById('casaTheme'),fan=document.getElementById('fanTheme')
+  if(dash)dash.onchange=()=>{setCasa(dash.value);refresh()}
+  if(fan)fan.onchange=()=>{put('r3.fan',fan.value);refresh()}
+  refresh()
+ }
+ window.r3Theme={bind,refresh}
+ bind()
+ system.addEventListener('change',refresh)
+ window.addEventListener('storage',refresh)
+ window.addEventListener('focus',refresh)
+ document.addEventListener('visibilitychange',refresh)
+ let last=casa()
+ setInterval(()=>{if(!document.hidden&&last!==casa()){last=casa();refresh()}},1500)
+})()
+;
+const app='fan',demo=app==='demo',$=id=>document.getElementById(id)
+$('rotor').innerHTML=Array.from({length:7},(_,i)=>'<path d="M101 94 C78 70 77 48 110 37 C151 26 144 47 132 58 Q116 75 119 95Z" fill="url(#blade)" transform="rotate('+i*360/7+' 110 110)"/>').join('')
+const defaults={enabled:false,record:true,points:[[35,255],[45,192],[55,128],[65,64],[75,0]]}
+function pwmAt(points,t){
+ for(let i=0;i<5;i++){
+ const [x,y]=points[i]
+ if(t<=x){if(!i)return y
+ const [a,b]=points[i-1]
+ return Math.round(b+(y-b)*(t-a)/(x-a))}
+ }
+ return 0
+}
+const speedOf=v=>Math.round((255-v)*100/255)
+function editor(p,where){
+ return `<section style="max-width:680px"><h2>Five-point fan curve</h2>
+ <label><input id="enabled" type="checkbox" ${p.enabled?'checked':''}> Use custom PWM curve</label>
+ <p>The hottest sensor sets the speed. Drag a point or select its number to fine-tune it.</p>
+ <svg id="steps" viewBox="0 0 360 204" style="width:100%;display:block;touch-action:none;background:#f2f8fc;border-radius:12px;cursor:crosshair" aria-label="Fan command by temperature"></svg>
+ <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:12px 0">${p.points.map((_,i)=>`<button id="point${i}" style="min-width:0;padding:8px 0;font-size:13px;border-radius:9px"></button>`).join('')}</div>
+ <label>Temperature · <b id="tempOut"></b><input type="range" id="ptTemp" style="width:100%;max-width:none;padding:0"></label>
+ <label>Raw PWM · <b id="pwmOut"></b><input type="range" id="ptPwm" style="width:100%;max-width:none;padding:0"></label>
+ <p>0 = full speed · 255 = off. The last point stays at full speed. Percentages show the command, not measured RPM.</p>
+ <h2>History</h2><label><input id="record" type="checkbox" ${p.record?'checked':''}> Save 24 hours ${where}</label>
+ <p>CPU, NVMe, modem and PWM every 15 seconds. Turning this off clears saved samples.</p>
+ <button class="primary" id="apply">Save &amp; apply</button> <span id="saved" role="status"></span></section>`
+}
+function mountEditor(save,p=defaults){
+ let pts=p.points.map(r=>r.slice()),i=2
+ const g=$('steps'),t=$('ptTemp'),v=$('ptPwm'),x=a=>40+(a-25)*5.5,y=b=>16+b*152/255
+ function draw(){
+  let [a,b]=pts[i]
+  t.min=i?pts[i-1][0]+2:25;t.max=i===4?75:pts[i+1][0]-2;t.value=a
+  v.min=i===4?0:pts[i+1][1];v.max=i===4?0:i?pts[i-1][1]:255;v.value=b;v.disabled=i===4
+  $('tempOut').textContent=a+' °C';$('pwmOut').textContent=b+' · '+speedOf(b)+'%'
+  const line='M40 '+y(pts[0][1])+pts.map(([a,b])=>'L'+x(a)+' '+y(b)).join('')+'H343'
+  g.innerHTML=`<g font-size="11" fill="#46617b">${[0,25,50,75,100].map(n=>`<text x="4" y="${172-n*1.52}">${n}%</text><path d="M40 ${168-n*1.52}H343" stroke="#cfdfeb"/>`).join('')}${[30,40,50,60,70,80].map(n=>`<text x="${x(n)}" y="191" text-anchor="middle">${n}°</text>`).join('')}</g>
+  <path d="${line}V168H40Z" fill="#029ac1" opacity=".1"/><path d="${line}" stroke="#007fac" stroke-width="3" fill="none"/>
+  ${pts.map(([a,b],j)=>`<circle cx="${x(a)}" cy="${y(b)}" r="${i===j?11:9}" fill="${i===j?'#00846d':'#006fb5'}" stroke="white" stroke-width="2"/><text x="${x(a)}" y="${y(b)+4}" text-anchor="middle" fill="white" font-size="11">${j+1}</text>`).join('')}`
+  pts.forEach(([a,b],j)=>{const el=$('point'+j);el.setAttribute('aria-pressed',String(j===i));el.style.background=j===i?'#006c61':'#eaf3fb';el.style.color=j===i?'white':'#294968';el.innerHTML='<b>P'+(j+1)+'</b><br>'+a+'°<br>'+b;el.onclick=()=>{i=j;draw()}})
+ }
+ function update(a,b){pts[i]=[[a,t],[b,v]].map(([n,el])=>Math.max(+el.min,Math.min(+el.max,Math.round(n))));$('saved').textContent='Unsaved changes';draw()}
+ t.oninput=v.oninput=()=>update(+t.value,+v.value)
+ g.onpointerdown=g.onpointermove=e=>{
+ const r=g.getBoundingClientRect(),u=(e.clientX-r.left)*360/r.width,w=(e.clientY-r.top)*204/r.height
+ if(e.type==='pointerdown'){const ds=pts.map(([a,b])=>Math.hypot(u-x(a),w-y(b)));i=ds.indexOf(Math.min(...ds));g.setPointerCapture(e.pointerId);draw()}
+ else if(g.hasPointerCapture(e.pointerId))update(25+(u-40)/5.5,(w-16)*255/152)
+ }
+ draw()
+ $('apply').onclick=()=>save({enabled:$('enabled').checked,record:$('record').checked,points:pts.map(r=>r.slice())})
+}
+function exportRows(rows,scale){
+ const csv=['utc,cpu_C,nvme_C,modem_C,fan_state',...rows.map(([t,...v])=>[new Date(t*scale).toISOString(),...v.map(x=>x==null?'':+Number(x).toFixed(2))].join(','))].join('\n')
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='R3-thermal.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+let data,key='',busy=false,span=900,until=0,cpu=49,ssd=39,radio=44,rows=[],profile={...defaults,enabled:true}
+const now=()=>Math.floor(Date.now()/1000)
+const widget=()=>location.hash==='#widget'
+$('source').textContent=demo?'Simulation · browser storage':'Device · Armbian'
+$('tag').textContent=demo?'Simulation':'R3 Mini'
+
+
+function path(history,period,w,h,pad,mini){
+ const end=now(),colors=mini?['#89daff','#76e3cd','#ffd291']:['#057abe','#00836c','#b56609']
+ let svg=''
+ if(!mini)for(const n of [0,30,60,90,120,150])svg+='<text x="0" y="'+(155-n)+'" fill="#46617b" font-size="12">'+n+'°</text><path d="M37 '+(150-n)+'H606" stroke="#d7e3ef"/>'
+ const recent=history.filter(r=>r[0]>=end-period)
+ colors.forEach((c,j)=>{
+ let d='',prev=null
+ for(const r of recent){
+ const v=r[j+1];if(v==null){prev=null;continue}
+ d+=(prev===null||r[0]-prev>33?'M':'L')+(pad+(w-pad)*(1-(end-r[0])/period)).toFixed(1)+' '+(h-h*v/(mini?100:150)).toFixed(1)+'h0.2'
+ prev=r[0]
+ }
+ svg+='<path d="'+d+'" stroke="'+c+'" stroke-width="2" fill="none" stroke-linecap="round"/>'
+ })
+ return svg+(mini?'':'<text x="37" y="174" fill="#46617b" font-size="13">'+(period>=3600?period/3600+' h':period/60+' min')+' ago</text><text x="574" y="174" fill="#46617b" font-size="13">Now</text>')
+}
+function render(){
+ if(!data)return
+ const d=data
+ $('msg').textContent=[d.error,d.warning].filter(Boolean).join(' · ')
+ const sensors=[d.CPU,d.SSD,d.Modem]
+ ;['cpu','ssd','radio'].forEach((id,j)=>$(id).textContent=sensors[j]==null?'—':sensors[j].toFixed(1)+'°')
+ const peak=Math.max(...sensors.map(n=>n??-1))
+ $('peak').textContent=peak>0?'Warmest · '+peak.toFixed(1)+' °C':'No readings'
+ const speed=d.pwm==null?null:speedOf(d.pwm)
+ $('percent').textContent=speed==null?'—':speed+'%'
+ $('raw').textContent=d.pwm==null?'PWM unavailable':'PWM '+d.pwm+' · command'
+ $('rotor').style.animationDuration=100/Math.max(1,speed)+'s'
+ $('rotor').style.animationPlayState=speed?'running':'paused'
+ $('mode').textContent=!d.ready?'Monitoring':d.left?'Timed boost':d.policy.enabled?'Five-point curve':d.threshold?'CPU threshold':'Kernel control'
+ $('timer').textContent=d.left?Math.floor(d.left/60)+':'+String(d.left%60).padStart(2,'0')+' left':''
+ $('recording').textContent=d.warning?'Storage warning':d.policy.record?(demo?'24 h · browser':'24 h · on device'):'Memory only'
+ $('stamp').textContent='Updated '+new Date().toLocaleTimeString()
+ for(const a of ['auto','boost','long']){$(a).disabled=!d.ready;$(a).classList.toggle('on',a==='auto'&&!d.left)}
+ if(widget())$('spark').innerHTML=path(d.history,900,340,34,0,true)
+ else $('chart').innerHTML='<g transform="translate(0 7)">'+path(d.history,span,606,150,37,false).replaceAll('y="174"','y="168"')+'</g>'
+ if(location.hash==='#config'&&!$('steps')){
+ $('editor').innerHTML=editor(d.policy,demo?'in this browser':'on the R3 Mini')
+ mountEditor(cfg=>{
+ if(!demo&&cfg.enabled&&!confirm('Have you confirmed PWM 0 gives full airflow and 255 stops your fan?'))return
+ if(data.policy.record&&!cfg.record&&!confirm('Delete saved history?'))return
+ request('curve',cfg)
+ },d.policy)
+ }
+}
+function route(){
+ const config=location.hash==='#config'
+ document.body.classList.toggle('widget',widget())
+ $('statusLink').classList.toggle('on',!config);$('curveLink').classList.toggle('on',config)
+ $('dashboard').hidden=config;$('editor').hidden=!config
+ if(!config)$('editor').replaceChildren()
+ render()
+}
+window.onhashchange=route
+for(const [sec,label] of [[900,'15 min'],[3600,'1 h'],[21600,'6 h'],[86400,'24 h']]){
+ const b=document.createElement('button');b.textContent=label;b.classList.toggle('on',sec===span)
+ b.onclick=()=>{span=sec;for(const child of $('ranges').children)child.classList.toggle('on',child===b);render()}
+ $('ranges').append(b)
+}
+$('csv').onclick=()=>{if(data)exportRows(data.history,1000)}
+for(const a of ['auto','boost','long'])$(a).onclick=()=>request(a)
+$('lock').oncancel=e=>e.preventDefault()
+$('auth').onsubmit=e=>{e.preventDefault();key=$('pass').value;$('pass').value='';request()}
+
+async function request(action='status',uid=null){
+ if(busy||(!demo&&!key))return
+ busy=true
+ try{
+ {
+ const res=await fetch('/api',{method:'POST',headers:{Authorization:'Bearer '+key},body:JSON.stringify({action,uid,compact:widget()}),signal:AbortSignal.timeout(12000)})
+ if(res.status===403){key='';if(!$('lock').open)$('lock').showModal();throw Error('Check your access key.')}
+ const next=await res.json()
+ if(!next.policy)throw Error(next.error||'Device unavailable')
+ data=next
+ if($('lock').open)$('lock').close()
+ }
+ render()
+ if(action==='curve'&&$('saved'))$('saved').textContent=data.warning||'Settings saved'
+ }catch(e){if($('lock').open)$('loginError').textContent=e.message
+ $('msg').textContent=e.message
+ if($('saved'))$('saved').textContent=e.message
+ if(action==='status'&&data){data.ready=false;data.error='Readings stale · '+e.message;render()}}
+ finally{busy=false}
+}
+route()
+if(demo)request()
+else $('lock').showModal()
+setInterval(()=>{if(!document.hidden)request()},demo?1000:5000)
+</script></body></html>

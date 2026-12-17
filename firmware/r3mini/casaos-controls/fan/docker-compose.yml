@@ -10,16 +10,10 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
-    environment:
-      APP: fan
     volumes:
-      - /opt/r3-controls/web:/app:ro
+      - /opt/r3-fan/web:/app:ro
       - /var/lib/r3-fan:/control:ro
-    x-casaos:
-      envs:
-        - container: APP
-          description:
-            en_us: Application role
+
 x-casaos:
   architectures: [arm64]
   main: r3-fan
