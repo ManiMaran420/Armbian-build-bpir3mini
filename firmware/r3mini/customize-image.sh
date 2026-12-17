@@ -8,6 +8,7 @@ cp -a --no-preserve=ownership /tmp/overlay/r3mini-rootfs/. /
 chmod 0755 /usr/local/sbin/r3mini-*
 chmod 0600 /etc/NetworkManager/system-connections/r3mini-cellular.nmconnection
 bash /tmp/overlay/r3mini-install-casaos.sh --install /tmp/overlay/r3mini-casaos
+bash /tmp/overlay/r3mini-fan/install.sh --image
 systemctl --root=/ enable NetworkManager.service ModemManager.service docker.service \
     r3mini-modem.service r3mini-modem-recovery.service r3mini-nvme-check.service
 apt-get clean

@@ -1,0 +1,20 @@
+[Unit]
+Description=R3 Mini Fan Control
+After=local-fs.target
+Before=docker.service
+
+[Service]
+Environment=LC_ALL=C
+ExecStartPre=/usr/bin/python3 -I -B /opt/r3-fan/setup-key.py
+ExecStart=/usr/bin/python3 -I -B /opt/r3-fan/agent.py
+Restart=on-failure
+RestartSec=3
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=full
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

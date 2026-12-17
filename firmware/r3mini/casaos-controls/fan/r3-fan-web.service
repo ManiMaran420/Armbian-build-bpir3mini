@@ -1,0 +1,20 @@
+[Unit]
+Description=R3 Mini Fan Control local web app
+After=r3-control@fan.service
+Wants=r3-control@fan.service
+
+[Service]
+User=65532
+Group=65532
+ExecStart=/usr/bin/python3 -I -B /opt/r3-fan/web/web.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
