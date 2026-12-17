@@ -1,0 +1,54 @@
+name: Secret screening (proposed changes)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Screen added text for high-confidence secret markers
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, re, subprocess, sys
+          # Never display matched text: only rule and escaped file/line.
+          rules = {
+            'GitHub token': r'\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})\b',
+            'AWS key ID': r'\b(?:AKIA|ASIA)[A-Z0-9]{16}\b',
+            'OpenAI project key': r'\bsk-(?:proj-|svcacct-)[A-Za-z0-9_-]{20,}\b',
+            'Slack token': r'\bxox[baprs]-[A-Za-z0-9-]{15,}\b',
+            'Google API key': r'\bAIza[0-9A-Za-z_-]{35}\b',
+            'Possible private key': r'^-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----$',
+          }
+          # GitHub's pull_request checkout is the synthetic merge commit;
+          # its first parent is the target branch. Fail closed if unavailable.
+          proc = subprocess.Popen(
+            ['git','diff','--no-ext-diff','--no-textconv','--no-color','--unified=0','HEAD^1','HEAD','--'],
+            stdout=subprocess.PIPE, text=True, errors='replace'
+          )
+          path, line, count = '', 0, 0
+          for row in proc.stdout:
+            if row.startswith('+++ '):
+              path = row[4:].rstrip()
+            elif row.startswith('@@ '):
+              match = re.search(r' \+(\d+)(?:,\d+)? @@', row)
+              if match: line = int(match.group(1))
+            elif row.startswith('+'):
+              for label, pattern in rules.items():
+                if re.search(pattern, row[1:].strip()):
+                  count += 1
+                  print('Review required:', json.dumps(path), 'line', line, label)
+              line += 1
+            elif row.startswith(' '):
+              line += 1
+          if proc.wait(): sys.exit('Unable to inspect proposed changes')
+          if count: sys.exit(f'{count} potential secret markers; inspect privately before merging.')
+          print('No high-confidence secret markers in added text. This is not a full secret scan.')
+          PY

@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   welcome-first-time-contributor:
+    if: github.repository == 'armbian/build'
     runs-on: ubuntu-latest
     permissions:
       issues: write
