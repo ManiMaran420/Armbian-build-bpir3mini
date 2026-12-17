@@ -9,6 +9,10 @@ Experimental Ubuntu 24.04 image for the MT7986A DDR4 Banana Pi R3 Mini.
 - Preinstall CasaOS binaries, UI, local catalog, configuration and systemd services.
 - Include an authenticated Quectel modem dashboard and one-shot USB recovery.
 
+## Appearance and built-in Fan Control
+
+The dashboard includes a Browser default, Light and Dark selector. Fan Control and its compact widget can follow CasaOS or use their own choice. The firmware installs the local fan services at build time. See [setup, tunnel and hardware checks](casaos-controls/fan/README.md).
+
 ## Build
 
 Run the BPI R3 Mini all-in-one workflow or build on an Armbian-supported Linux host:
