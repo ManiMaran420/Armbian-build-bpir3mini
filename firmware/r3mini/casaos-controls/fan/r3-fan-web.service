@@ -4,8 +4,8 @@ After=r3-control@fan.service
 Wants=r3-control@fan.service
 
 [Service]
-User=65532
-Group=65532
+User=r3-fan-web
+Group=r3-fan-web
 ExecStart=/usr/bin/python3 -I -B /opt/r3-fan/web/web.py
 Restart=on-failure
 RestartSec=5
