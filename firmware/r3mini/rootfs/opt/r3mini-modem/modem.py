@@ -35,7 +35,7 @@ def run(*args, timeout=35):
         raise Error(f"{args[0]} unavailable or timed out") from exc
     if p.returncode:
         # Arguments may contain secrets. Never return the command line.
-        raise Error(f"{args[0]} rejected the operation: {p.stderr.strip()[:500]}")
+        raise Error(f"{args[0]} rejected the operation (exit {p.returncode})")
     return p.stdout.strip()
 
 
@@ -212,6 +212,9 @@ def authorize():
     if not auth or auth.type != "basic" or auth.username != "admin" or not hmac.compare_digest(
             auth.password or "", TOKEN_FILE.read_text().strip()):
         return "Authentication required", 401, {"WWW-Authenticate": 'Basic realm="R3 Mini modem"'}
+    origin = request.headers.get("Origin")
+    if origin is not None and origin != "http://" + request.host:
+        return jsonify(error="Invalid origin."), 403
     if request.method == "POST" and (request.headers.get("X-R3Mini-Request") != "1" or not request.is_json):
         return jsonify(error="Invalid request."), 403
 
@@ -221,6 +224,7 @@ def headers(response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'"
     return response
 

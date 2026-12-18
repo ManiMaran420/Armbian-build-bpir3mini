@@ -247,7 +247,7 @@ pre{background:#f1f5f7;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;
 <script>
 const app='demo', $=id=>document.getElementById(id)
 let mode,key='',busy=false,historyCPU=[]
-const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const esc=x=>String(x??'—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const line=(a,b)=>'<div class="line"><span>'+esc(a)+'</span><b>'+esc(b||'—')+'</b></div>'
 const btn=(a,t,c='')=>'<button class="'+c+'" onclick="request(\''+a+'\')">'+t+'</button>'
 const temp=t=>t==null?'—':Number(t).toFixed(1)+'°'
