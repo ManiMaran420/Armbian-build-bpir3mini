@@ -39,6 +39,8 @@ class Tests(unittest.TestCase):
                 self.assertEqual(client.get("/", base_url=base, auth=("admin", "test-password")).status_code, 200)
                 self.assertEqual(client.post("/api/action", base_url=base, auth=("admin", "test-password"), json={}).status_code, 403)
                 self.assertEqual(client.get("/", base_url="http://bad.example").status_code, 403)
+                self.assertEqual(client.post("/api/action", base_url=base, auth=("admin", "test-password"),
+                    headers={"Origin":"http://bad.example","X-R3Mini-Request":"1"}, json={}).status_code, 403)
 
 
 if __name__ == "__main__":
