@@ -25,7 +25,7 @@ These are development goals, not a guarantee of hardware compatibility. This bra
 - [Original Armbian build guide](UPSTREAM.md) — build requirements, commands and documentation.
 - [Board configuration](config/boards/bananapir3mini.csc) — community-supported `bananapir3mini` target.
 - [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Fork contributions](CONTRIBUTING-AXION.md).
-- [Fork Actions](https://github.com/ManiMaran420/Armbian-build-bpir3mini/actions) — build status and available artifacts.
+- [Fork Actions](https://github.com/ManiMaran420/Axion-OS/actions) — build status and available artifacts.
 
 Build commands, release identifiers and the Armbian toolchain remain unchanged.
 
