@@ -137,8 +137,8 @@ index 3fc3c75be8d58..4eae04e1dc849 100644
  	bool xdp_flush = false;
  	int idx;
  	struct sk_buff *skb;
-@@ -2235,16 +2199,15 @@ static int mtk_poll_rx(struct napi_struct *napi, int budget,
- 	dma_addr_t dma_addr = DMA_MAPPING_ERROR;
+@@ -2235,22 +2199,21 @@ static int mtk_poll_rx(struct napi_struct *napi, int budget,
+ 	dma_addr_t dma_addr;
  	int ppe_idx = 0;
  
 +	if (unlikely(!ring))
@@ -149,6 +149,12 @@ index 3fc3c75be8d58..4eae04e1dc849 100644
  		struct net_device *netdev;
  		u32 hash, reason;
  		int mac = 0;
+ 
+ 		/* The release paths below hand the descriptor back with the
+ 		 * buffer it still holds, so only overwrite its address when
+ 		 * a new buffer was actually mapped for it.
+ 		 */
+ 		dma_addr = DMA_MAPPING_ERROR;
  
 -		ring = mtk_get_rx_ring(eth);
 -		if (unlikely(!ring))
