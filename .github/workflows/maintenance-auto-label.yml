@@ -56,7 +56,7 @@ jobs:
   label-category:
     name: "Category Labels"
     runs-on: ubuntu-latest
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'synchronize' }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
 
     steps:
       # Checks out the repository to read files for matching with labeler config
