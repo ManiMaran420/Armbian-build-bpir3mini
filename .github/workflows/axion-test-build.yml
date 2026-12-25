@@ -1,0 +1,46 @@
+name: TEST - Axion OS BPI-R3 Mini
+on:
+  push:
+    branches: [test]
+    paths:
+      - '.github/workflows/axion-test-build.yml'
+      - 'config/**'
+      - 'patch/**'
+      - 'lib/**'
+      - 'compile.sh'
+      - 'packages/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: axion-test-image
+  cancel-in-progress: false
+jobs:
+  image:
+    if: github.ref == 'refs/heads/test'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build current Noble minimal image using Armbian
+        run: |
+          sudo ./compile.sh build BOARD=bananapir3mini BRANCH=current RELEASE=noble BUILD_MINIMAL=yes BUILD_DESKTOP=no KERNEL_CONFIGURE=no
+      - name: Record candidate provenance and checksums
+        run: |
+          set -euo pipefail
+          mkdir -p test-evidence
+          git rev-parse HEAD > test-evidence/source-commit.txt
+          printf '%s\n' 'TEST ONLY: not hardware tested or approved; no stable release.' > test-evidence/STATUS.txt
+          cd output/images
+          find . -maxdepth 1 -type f \( -name '*.img' -o -name '*.img.xz' -o -name '*.img.gz' \) -print0 | sort -z | xargs -0 -r sha256sum > ../../test-evidence/SHA256SUMS
+          test -s ../../test-evidence/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: TEST-Axion-OS-candidate-evidence
+          path: |
+            test-evidence/
+            output/images/
+          if-no-files-found: error
+          retention-days: 14

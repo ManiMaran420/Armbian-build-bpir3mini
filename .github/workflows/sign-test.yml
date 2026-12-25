@@ -1,0 +1,73 @@
+name: Sign and verify TEST archives
+on:
+  push:
+    branches: [test]
+    paths: ['.github/workflows/sign-test.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  sign:
+    if: github.repository == 'ManiMaran420/Axion-OS' && github.ref == 'refs/heads/test' && github.actor == 'ManiMaran420' && github.triggering_actor == 'ManiMaran420'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{"run":"51662951933","artifact":"17802205399","sha":"ec8c6d5f8c73474fbe483b0ed8a3a25c511c40ca","workflow":".github/workflows/axion-test-build.yml","event":"push","file":"TEST-Axion-OS-candidate-evidence.zip","digest":"fb0be034514e1d7493202286272e47f0855037013818aa3c7f2ee85498062d54"}]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD: ${{ matrix.run }}
+      ART: ${{ matrix.artifact }}
+      FILE: ${{ matrix.file }}
+      HASH: ${{ matrix.digest }}
+      SOURCE: ${{ matrix.sha }}
+      FLOW: ${{ matrix.workflow }}
+      EVENT: ${{ matrix.event }}
+      TYPE: https://github.com/ManiMaran420/Axion-OS/attestations/test-archive/v1
+    steps:
+      - name: Validate exact build and download unmodified archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          gh api "$api/runs/$BUILD" | jq -e '
+            .conclusion=="success" and .head_branch=="test" and
+            .head_repository.full_name==env.GITHUB_REPOSITORY and
+            .head_sha==env.SOURCE and .path==env.FLOW and .event==env.EVENT'
+          gh api "$api/artifacts/$ART" | jq -e '
+            (.expired==false) and (.workflow_run.id|tostring)==env.BUILD and
+            .digest==("sha256:"+env.HASH) and (.name+".zip")==env.FILE'
+          gh api "$api/artifacts/$ART/zip" > "$FILE"
+          printf '%s  %s\n' "$HASH" "$FILE" > SHA256SUMS
+          sha256sum --strict -c SHA256SUMS
+          jq -n '{channel:"test",hardwareApproved:false,repository:env.GITHUB_REPOSITORY,
+            source:env.SOURCE,workflow:env.FLOW,run:env.BUILD,artifact:env.ART,
+            signingCommit:env.GITHUB_SHA}' > predicate.json
+      - name: Sign TEST archive with GitHub OIDC
+        id: signature
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ matrix.file }}
+          predicate-type: ${{ env.TYPE }}
+          predicate-path: predicate.json
+      - name: Verify signature against this repository and TEST workflow
+        env:
+          BUNDLE: ${{ steps.signature.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" signature.json
+          gh attestation verify "$FILE" --repo "$GITHUB_REPOSITORY" --bundle signature.json \
+            --predicate-type "$TYPE" --cert-identity "https://github.com/$GITHUB_WORKFLOW_REF"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: TEST-signature-${{ matrix.artifact }}
+          path: |
+            signature.json
+            predicate.json
+            SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
