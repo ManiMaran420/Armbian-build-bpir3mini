@@ -7,7 +7,7 @@ on:
   push:
     branches:
       - main
-  pull_request_target:
+  pull_request:
     # edited: a new base branch can add or clear a conflict. Every edit runs the
     # scan: a filtered run would still cancel a scan in progress (concurrency).
     types: [opened, reopened, synchronize, edited]
